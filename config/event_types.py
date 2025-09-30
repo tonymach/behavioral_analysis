@@ -25,7 +25,8 @@ class EventType(IntEnum):
     GAME_STATE_UPDATE = 15
     TANDEM_WALKING_START = 16
     TANDEM_WALKING_END = 17
-    BUTTON_PRESS = 18       # Controller button press (including menu)
+    MENU_CHECK = 18         # Menu check - shows current sequence (Type 18 with CurrentTasks)
+    BUTTON_PRESS = 18       # Alias for backward compatibility
     # Assessment events
     BLOCK_START = 19
     BLOCK_END = 20
@@ -36,6 +37,11 @@ class EventType(IntEnum):
     TRIAL_ERROR = 25
     HOLD_START = 26
     HOLD_COMPLETE = 27
+    # New events for sequence-based game mechanics
+    RED_BUTTON_PRESS = 28      # User presses red button to start sequence
+    SEQUENCE_CHECK = 29         # User checks sequence via menu during task
+    BIRD_SPAWN = 30            # Birds spawn at station with control type
+    CONTROL_TYPE_SET = 31      # Control scheme set (direct/inverted)
 
 # Event groups for easier filtering
 TASK_EVENTS = [
@@ -68,6 +74,18 @@ SESSION_EVENTS = [
     EventType.GAME_END,
     EventType.BLOCK_START,
     EventType.BLOCK_END
+]
+
+# New event groups for sequence-based gameplay
+SEQUENCE_EVENTS = [
+    EventType.RED_BUTTON_PRESS,
+    EventType.TASK_UPDATE,
+    EventType.SEQUENCE_CHECK
+]
+
+CONTROL_EVENTS = [
+    EventType.BIRD_SPAWN,
+    EventType.CONTROL_TYPE_SET
 ]
 
 def get_event_name(event_type):

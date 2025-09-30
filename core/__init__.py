@@ -1,4 +1,12 @@
 """Core data loading and processing modules."""
 
-from .data_loader import DataLoader
-from .event_processor import EventProcessor
+# Use simple loader to avoid pandas dependency
+try:
+    from .data_loader import DataLoader
+except ImportError:
+    from .simple_data_loader import SimpleDataLoader as DataLoader
+
+try:
+    from .event_processor import EventProcessor
+except ImportError:
+    pass

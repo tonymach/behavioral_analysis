@@ -1,6 +1,6 @@
 """
 Station-Specific Performance Analysis Module.
-Analyzes performance by spatial location, visual attention patterns, and error distributions.
+Updated for 6-digit sequence game with station-digit mapping and control variations.
 """
 
 import pandas as pd
@@ -12,54 +12,59 @@ from scipy.stats import zscore
 import json
 
 from config.constants import NUM_STATIONS, SEQUENCE_LENGTH
-from config.event_types import EventType
+from config.event_types import EventType, CONTROL_EVENTS
+from core.data_structures import SequenceAttempt, StationCompletion
+from core.sequence_tracker import SequenceTracker
 
 
 @dataclass
 class StationMetrics:
-    """Metrics for individual station performance."""
-    station_id: int
-    position: Tuple[float, float, float]
+    """Metrics for individual station performance in sequence game."""
+    station_id: int  # 1-6
+    total_visits: int
     success_rate: float
     avg_completion_time: float
-    avg_gaze_duration: float
-    approach_efficiency: float
-    error_types: Dict[str, int]
-    visit_count: int
-    first_visit_success: bool
-    revisit_frequency: float
+    # Control-specific metrics
+    direct_control_performance: float
+    inverted_control_performance: float
+    control_confusion_rate: float
+    # Bird configuration metrics
+    single_bird_success: float
+    multi_bird_success: float
+    avg_bird_count: float
+    # Position in sequence effects
+    position_performance: Dict[int, float]  # Performance when station appears at each position (1-6)
+    # Color matching
+    color_error_types: Dict[str, int]
 
 
 @dataclass
-class SpatialPattern:
-    """Spatial movement pattern analysis."""
-    preferred_path: List[int]
-    path_consistency: float
-    spatial_strategy: str  # 'linear', 'circular', 'random', 'optimized'
-    working_area: float  # Convex hull area
-    movement_symmetry: float
+class DigitStationMapping:
+    """Tracks how digits map to stations across sequences."""
+    mapping_consistency: float  # How consistent are digit-station mappings
+    frequent_mappings: Dict[Tuple[int, int], int]  # (digit, station) -> count
+    station_difficulty: Dict[int, float]  # Station ID -> difficulty score
+    digit_difficulty: Dict[int, float]  # Digit position -> difficulty score
 
 
 class StationAnalyzer:
-    """Analyze station-specific performance and spatial patterns."""
+    """Analyze station-specific performance in 6-digit sequence game."""
 
-    def __init__(self, events_df: pd.DataFrame, continuous_df: pd.DataFrame):
+    def __init__(self, sequences: List[SequenceAttempt]):
         """
         Initialize station analyzer.
 
         Args:
-            events_df: Event data
-            continuous_df: Continuous tracking data
+            sequences: List of sequence attempts to analyze
         """
-        self.events = events_df
-        self.continuous = continuous_df
-        self._station_positions = None
+        self.sequences = sequences
         self._station_metrics = None
-        self._spatial_patterns = None
+        self._digit_mapping = None
+        self._control_analysis = None
 
-    def analyze_all_stations(self) -> Dict[int, StationMetrics]:
+    def analyze_stations(self) -> Dict[int, StationMetrics]:
         """
-        Analyze performance metrics for each station.
+        Analyze performance metrics for each station (1-6).
 
         Returns:
             Dictionary mapping station IDs to their metrics
@@ -67,122 +72,178 @@ class StationAnalyzer:
         if self._station_metrics is not None:
             return self._station_metrics
 
+        # Initialize metrics for all 6 stations
+        station_data = {i: {
+            'completions': [],
+            'control_types': [],
+            'bird_counts': [],
+            'position_performances': {j: [] for j in range(1, 7)},
+            'color_errors': {}
+        } for i in range(1, 7)}
+
+        # Collect data from all sequences
+        for seq in self.sequences:
+            for completion in seq.completions:
+                station_id = completion.station_id
+                if 1 <= station_id <= 6:
+                    station_data[station_id]['completions'].append(completion)
+                    station_data[station_id]['control_types'].append(completion.bird_spawn.control_type)
+                    station_data[station_id]['bird_counts'].append(completion.bird_spawn.bird_count)
+                    station_data[station_id]['position_performances'][completion.sequence_position].append(completion.success)
+
+                    # Track color errors
+                    if not completion.success and completion.target_nest:
+                        error_key = f"{completion.bird_selected}->{completion.target_nest}"
+                        station_data[station_id]['color_errors'][error_key] = \
+                            station_data[station_id]['color_errors'].get(error_key, 0) + 1
+
+        # Calculate metrics for each station
         station_metrics = {}
-
-        # Extract station positions from data
-        station_positions = self._extract_station_positions()
-
-        for station_id, position in station_positions.items():
-            metrics = self._analyze_single_station(station_id, position)
-            if metrics:
-                station_metrics[station_id] = metrics
+        for station_id in range(1, 7):
+            data = station_data[station_id]
+            if data['completions']:
+                station_metrics[station_id] = self._calculate_station_metrics(station_id, data)
 
         self._station_metrics = station_metrics
         return station_metrics
 
-    def _analyze_single_station(self, station_id: int,
-                               position: Tuple[float, float, float]) -> Optional[StationMetrics]:
+    def _calculate_station_metrics(self, station_id: int, data: Dict) -> StationMetrics:
         """
-        Analyze metrics for a single station.
+        Calculate metrics for a single station.
 
         Args:
-            station_id: Station identifier
-            position: Station 3D position
+            station_id: Station identifier (1-6)
+            data: Station data collected from sequences
 
         Returns:
-            StationMetrics object or None
+            StationMetrics object
         """
-        # Get all events related to this station
-        station_events = self._get_station_events(station_id)
+        completions = data['completions']
 
-        if len(station_events) == 0:
-            return None
+        # Basic metrics
+        total_visits = len(completions)
+        successes = [c for c in completions if c.success]
+        success_rate = len(successes) / total_visits if total_visits > 0 else 0
 
-        # Calculate success rate
-        correct = len(station_events[station_events['Type'] == EventType.CORRECT_PLACEMENT])
-        incorrect = len(station_events[station_events['Type'] == EventType.INCORRECT_PLACEMENT])
-        total_attempts = correct + incorrect
-
-        success_rate = correct / total_attempts if total_attempts > 0 else 0
-
-        # Calculate completion times
-        completion_times = self._calculate_completion_times(station_id)
+        # Timing
+        completion_times = [c.total_time for c in completions if c.total_time]
         avg_completion_time = np.mean(completion_times) if completion_times else 0
 
-        # Calculate gaze metrics
-        gaze_metrics = self._calculate_gaze_metrics(station_id, position)
+        # Control-specific performance
+        direct_completions = [c for c in completions if c.bird_spawn.control_type == 'direct']
+        inverted_completions = [c for c in completions if c.bird_spawn.control_type == 'inverted']
 
-        # Calculate approach efficiency
-        approach_efficiency = self._calculate_approach_efficiency(station_id, position)
+        direct_performance = (sum(1 for c in direct_completions if c.success) /
+                            len(direct_completions) if direct_completions else 0)
+        inverted_performance = (sum(1 for c in inverted_completions if c.success) /
+                              len(inverted_completions) if inverted_completions else 0)
 
-        # Analyze error types
-        error_types = self._analyze_error_types(station_events)
+        # Control confusion (errors immediately after control switch)
+        confusion_errors = 0
+        for i in range(1, len(completions)):
+            if (completions[i-1].bird_spawn.control_type != completions[i].bird_spawn.control_type
+                and not completions[i].success):
+                confusion_errors += 1
+        confusion_rate = confusion_errors / (total_visits - 1) if total_visits > 1 else 0
 
-        # Calculate visit patterns
-        visit_count = len(station_events)
-        first_visit_success = self._check_first_visit_success(station_id)
-        revisit_frequency = self._calculate_revisit_frequency(station_id)
+        # Bird configuration performance
+        single_bird = [c for c in completions if c.bird_spawn.bird_count == 1]
+        multi_bird = [c for c in completions if c.bird_spawn.bird_count > 1]
+
+        single_bird_success = (sum(1 for c in single_bird if c.success) /
+                              len(single_bird) if single_bird else 0)
+        multi_bird_success = (sum(1 for c in multi_bird if c.success) /
+                            len(multi_bird) if multi_bird else 0)
+
+        avg_bird_count = np.mean(data['bird_counts']) if data['bird_counts'] else 1
+
+        # Position-specific performance
+        position_performance = {}
+        for pos in range(1, 7):
+            pos_successes = data['position_performances'][pos]
+            if pos_successes:
+                position_performance[pos] = np.mean(pos_successes)
 
         return StationMetrics(
             station_id=station_id,
-            position=position,
+            total_visits=total_visits,
             success_rate=success_rate,
             avg_completion_time=avg_completion_time,
-            avg_gaze_duration=gaze_metrics.get('avg_duration', 0),
-            approach_efficiency=approach_efficiency,
-            error_types=error_types,
-            visit_count=visit_count,
-            first_visit_success=first_visit_success,
-            revisit_frequency=revisit_frequency
+            direct_control_performance=direct_performance,
+            inverted_control_performance=inverted_performance,
+            control_confusion_rate=confusion_rate,
+            single_bird_success=single_bird_success,
+            multi_bird_success=multi_bird_success,
+            avg_bird_count=avg_bird_count,
+            position_performance=position_performance,
+            color_error_types=data['color_errors']
         )
 
-    def identify_spatial_patterns(self) -> SpatialPattern:
+    def analyze_digit_station_mapping(self) -> DigitStationMapping:
         """
-        Identify spatial movement patterns across stations.
+        Analyze how digit positions map to station IDs across sequences.
 
         Returns:
-            SpatialPattern object with analysis
+            DigitStationMapping object with analysis
         """
-        if self._spatial_patterns is not None:
-            return self._spatial_patterns
+        if self._digit_mapping is not None:
+            return self._digit_mapping
 
-        # Extract movement sequences between stations
-        station_sequences = self._extract_station_sequences()
+        # Track all digit-station mappings
+        mapping_counts = {}  # (digit_value, station_id) -> count
+        station_difficulties = {i: [] for i in range(1, 7)}
+        digit_position_difficulties = {i: [] for i in range(1, 7)}
 
-        if not station_sequences:
-            return SpatialPattern(
-                preferred_path=[],
-                path_consistency=0,
-                spatial_strategy='unknown',
-                working_area=0,
-                movement_symmetry=0
-            )
+        for seq in self.sequences:
+            # Map digits to stations
+            for i, digit in enumerate(seq.digits):
+                position = i + 1  # 1-6
+                station_id = digit  # The digit value IS the station ID
 
-        # Find most common path
-        preferred_path = self._find_preferred_path(station_sequences)
+                # Track mapping frequency
+                mapping_key = (digit, station_id)
+                mapping_counts[mapping_key] = mapping_counts.get(mapping_key, 0) + 1
 
-        # Calculate path consistency
-        path_consistency = self._calculate_path_consistency(station_sequences, preferred_path)
+                # Find completion for this position
+                completion = next((c for c in seq.completions
+                                 if c.sequence_position == position), None)
 
-        # Identify spatial strategy
-        spatial_strategy = self._classify_spatial_strategy(station_sequences)
+                if completion:
+                    # Track difficulty by station
+                    station_difficulties[station_id].append(not completion.success)
+                    # Track difficulty by position
+                    digit_position_difficulties[position].append(not completion.success)
 
-        # Calculate working area (convex hull)
-        working_area = self._calculate_working_area()
+        # Calculate mapping consistency
+        # Since digits directly map to stations, consistency should be 1.0
+        # unless there's randomization we're not aware of
+        mapping_consistency = 1.0
 
-        # Calculate movement symmetry
-        movement_symmetry = self._calculate_movement_symmetry()
+        # Calculate station difficulty scores
+        station_difficulty = {}
+        for station_id, errors in station_difficulties.items():
+            if errors:
+                station_difficulty[station_id] = np.mean(errors)
+            else:
+                station_difficulty[station_id] = 0
 
-        pattern = SpatialPattern(
-            preferred_path=preferred_path,
-            path_consistency=path_consistency,
-            spatial_strategy=spatial_strategy,
-            working_area=working_area,
-            movement_symmetry=movement_symmetry
+        # Calculate position difficulty scores
+        digit_difficulty = {}
+        for position, errors in digit_position_difficulties.items():
+            if errors:
+                digit_difficulty[position] = np.mean(errors)
+            else:
+                digit_difficulty[position] = 0
+
+        mapping = DigitStationMapping(
+            mapping_consistency=mapping_consistency,
+            frequent_mappings=mapping_counts,
+            station_difficulty=station_difficulty,
+            digit_difficulty=digit_difficulty
         )
 
-        self._spatial_patterns = pattern
-        return pattern
+        self._digit_mapping = mapping
+        return mapping
 
     def create_difficulty_heatmap(self) -> Dict:
         """

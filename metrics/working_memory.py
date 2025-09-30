@@ -1,91 +1,90 @@
 """
 Working Memory Capacity Analysis Module.
-Tracks memory span, forgetting patterns, and sequence position effects.
+Updated for 6-digit sequence memory game with checking behavior analysis.
 """
 
 import pandas as pd
 import numpy as np
 from typing import List, Dict, Optional, Tuple
 from dataclasses import dataclass
+from scipy import stats
 
 from config.constants import NUM_STATIONS, SEQUENCE_LENGTH
-from config.event_types import EventType
+from config.event_types import EventType, SEQUENCE_EVENTS
+from core.data_structures import SequenceAttempt, StationCompletion
+from core.sequence_tracker import SequenceTracker
 
 
 @dataclass
 class MemorySpan:
-    """Data class for memory span measurement."""
-    span_length: int
-    start_time: float
-    end_time: float
-    duration: float
-    stations_visited: List[int]
-    errors_made: int
-    sequence_position: int  # Where in the 6-digit sequence this span occurred
+    """Data class for memory span measurement between sequence checks."""
+    span_length: int  # Number of digits remembered without checking
+    start_position: int  # Position in sequence where span started (1-6)
+    end_position: int  # Position where span ended (check or completion)
+    duration: float  # Time duration of the span
+    stations_completed: List[int]  # Which stations were completed
+    success_rate: float  # Accuracy during this span
+    checked_after: bool  # Whether user checked after this span
 
 
 class WorkingMemoryAnalyzer:
-    """Analyze working memory capacity from task performance."""
+    """Analyze working memory capacity in 6-digit sequence recall."""
 
-    def __init__(self, events_df: pd.DataFrame, continuous_df: pd.DataFrame):
+    def __init__(self, sequences: List[SequenceAttempt]):
         """
         Initialize working memory analyzer.
 
         Args:
-            events_df: Event data
-            continuous_df: Continuous tracking data
+            sequences: List of sequence attempts to analyze
         """
-        self.events = events_df
-        self.continuous = continuous_df
+        self.sequences = sequences
         self._memory_spans = None
-        self._sequence_analysis = None
+        self._position_analysis = None
+        self._decay_analysis = None
 
     def calculate_memory_spans(self) -> List[MemorySpan]:
         """
-        Calculate memory span between menu button checks.
+        Calculate memory spans between sequence checks.
 
         Returns:
-            List of MemorySpan objects
+            List of MemorySpan objects representing check-free periods
         """
         if self._memory_spans is not None:
             return self._memory_spans
 
         memory_spans = []
 
-        # Get menu button presses
-        menu_checks = self._extract_menu_checks()
+        for seq in self.sequences:
+            # Track spans within each sequence
+            current_span_start = 0
+            stations_in_span = []
 
-        if len(menu_checks) < 2:
-            return []
+            for i, completion in enumerate(seq.completions):
+                position = completion.sequence_position
+                stations_in_span.append(completion.station_id)
 
-        # Calculate spans between checks
-        for i in range(len(menu_checks) - 1):
-            start_event = menu_checks.iloc[i]
-            end_event = menu_checks.iloc[i + 1]
+                # Check if this completion triggered a check or is the last
+                if completion.checked_before or i == len(seq.completions) - 1:
+                    # End of span
+                    if stations_in_span:
+                        # Calculate span metrics
+                        successes = [c.success for c in seq.completions[current_span_start:i+1]]
+                        success_rate = np.mean(successes) if successes else 0
 
-            start_time = start_event['RelativeTime']
-            end_time = end_event['RelativeTime']
+                        span = MemorySpan(
+                            span_length=len(stations_in_span),
+                            start_position=current_span_start + 1,
+                            end_position=position,
+                            duration=completion.complete_time - seq.completions[current_span_start].start_time if current_span_start < len(seq.completions) else 0,
+                            stations_completed=stations_in_span.copy(),
+                            success_rate=success_rate,
+                            checked_after=completion.checked_before
+                        )
+                        memory_spans.append(span)
 
-            # Count stations completed between checks
-            stations = self._count_stations_between(start_time, end_time)
-
-            # Count errors in this span
-            errors = self._count_errors_between(start_time, end_time)
-
-            # Estimate sequence position
-            sequence_position = self._estimate_sequence_position(start_time)
-
-            span = MemorySpan(
-                span_length=len(stations),
-                start_time=start_time,
-                end_time=end_time,
-                duration=end_time - start_time,
-                stations_visited=stations,
-                errors_made=errors,
-                sequence_position=sequence_position
-            )
-
-            memory_spans.append(span)
+                    # Start new span
+                    current_span_start = i + 1
+                    stations_in_span = []
 
         self._memory_spans = memory_spans
         return memory_spans
@@ -97,49 +96,56 @@ class WorkingMemoryAnalyzer:
         Returns:
             Dictionary with position-specific metrics
         """
-        if self._sequence_analysis is not None:
-            return self._sequence_analysis
+        if self._position_analysis is not None:
+            return self._position_analysis
 
+        position_metrics = {i: {'error_rate': [], 'check_rate': [], 'completion_time': [],
+                               'attempts': 0, 'successes': 0}
+                          for i in range(1, 7)}
+
+        for seq in self.sequences:
+            # Track which positions were checked before
+            check_positions = set()
+            for i, completion in enumerate(seq.completions):
+                if completion.checked_before:
+                    check_positions.add(completion.sequence_position)
+
+            # Analyze each completion
+            for completion in seq.completions:
+                pos = completion.sequence_position
+                if 1 <= pos <= 6:
+                    position_metrics[pos]['attempts'] += 1
+                    if completion.success:
+                        position_metrics[pos]['successes'] += 1
+                    if completion.total_time:
+                        position_metrics[pos]['completion_time'].append(completion.total_time)
+                    position_metrics[pos]['error_rate'].append(not completion.success)
+                    position_metrics[pos]['check_rate'].append(completion.checked_before)
+
+        # Calculate aggregated metrics
         analysis = {
             'position_error_rates': {},
             'position_check_frequency': {},
-            'position_durations': {},
+            'position_avg_times': {},
+            'position_success_rates': {},
             'serial_position_effect': None
         }
 
-        # Group events by estimated sequence position
-        for position in range(1, SEQUENCE_LENGTH + 1):
-            position_events = self._get_events_at_position(position)
+        for pos in range(1, 7):
+            metrics = position_metrics[pos]
+            if metrics['attempts'] > 0:
+                analysis['position_error_rates'][pos] = 1 - (metrics['successes'] / metrics['attempts'])
+                analysis['position_success_rates'][pos] = metrics['successes'] / metrics['attempts']
+                analysis['position_check_frequency'][pos] = np.mean(metrics['check_rate']) if metrics['check_rate'] else 0
+                analysis['position_avg_times'][pos] = np.mean(metrics['completion_time']) if metrics['completion_time'] else 0
 
-            if len(position_events) > 0:
-                # Calculate error rate at this position
-                errors = len(position_events[
-                    position_events['Type'] == EventType.INCORRECT_PLACEMENT
-                ])
-                total = len(position_events[
-                    position_events['Type'].isin([
-                        EventType.CORRECT_PLACEMENT,
-                        EventType.INCORRECT_PLACEMENT
-                    ])
-                ])
-
-                analysis['position_error_rates'][position] = (
-                    errors / total if total > 0 else 0
-                )
-
-                # Calculate menu check frequency
-                checks = len(position_events[
-                    position_events['Type'] == EventType.BUTTON_PRESS
-                ])
-                analysis['position_check_frequency'][position] = checks
-
-        # Detect serial position effects
-        error_rates = list(analysis['position_error_rates'].values())
-        if len(error_rates) >= SEQUENCE_LENGTH:
-            # Check for U-shaped curve (primacy and recency effects)
-            beginning_errors = np.mean(error_rates[:2])
-            middle_errors = np.mean(error_rates[2:4])
-            end_errors = np.mean(error_rates[4:])
+        # Detect serial position effects (primacy and recency)
+        error_rates = [analysis['position_error_rates'].get(i, 0) for i in range(1, 7)]
+        if len(error_rates) == 6:
+            # Check for U-shaped curve
+            beginning_errors = np.mean(error_rates[:2])  # Positions 1-2
+            middle_errors = np.mean(error_rates[2:4])    # Positions 3-4
+            end_errors = np.mean(error_rates[4:])        # Positions 5-6
 
             if beginning_errors < middle_errors and end_errors < middle_errors:
                 analysis['serial_position_effect'] = 'classic_u_shape'
@@ -148,47 +154,88 @@ class WorkingMemoryAnalyzer:
             elif end_errors < middle_errors:
                 analysis['serial_position_effect'] = 'recency_only'
             else:
-                analysis['serial_position_effect'] = 'no_effect'
+                analysis['serial_position_effect'] = 'flat'
 
-        self._sequence_analysis = analysis
+        self._position_analysis = analysis
         return analysis
 
-    def calculate_forgetting_curve(self) -> Dict:
+    def calculate_decay_patterns(self) -> Dict:
         """
-        Calculate forgetting patterns over time.
+        Analyze memory decay patterns within sequences.
 
         Returns:
-            Dictionary with forgetting curve metrics
+            Dictionary with decay metrics
         """
-        memory_spans = self.calculate_memory_spans()
+        if self._decay_analysis is not None:
+            return self._decay_analysis
 
-        if not memory_spans:
-            return {}
-
-        # Analyze how span length changes over time
-        times = [span.start_time for span in memory_spans]
-        span_lengths = [span.span_length for span in memory_spans]
-
-        # Fit exponential decay model
-        if len(times) > 3:
-            # Simple linear approximation of decay
-            correlation = np.corrcoef(times, span_lengths)[0, 1]
-
-            forgetting_rate = -correlation if correlation < 0 else 0
-
-            return {
-                'average_span': np.mean(span_lengths),
-                'initial_span': span_lengths[0] if span_lengths else 0,
-                'final_span': span_lengths[-1] if span_lengths else 0,
-                'forgetting_rate': forgetting_rate,
-                'span_variance': np.var(span_lengths),
-                'improvement': span_lengths[-1] - span_lengths[0] if len(span_lengths) > 1 else 0
-            }
-
-        return {
-            'average_span': np.mean(span_lengths) if span_lengths else 0,
-            'span_variance': np.var(span_lengths) if span_lengths else 0
+        decay_metrics = {
+            'position_decay': [],  # Performance decay by position
+            'time_decay': [],      # Decay over time since viewing
+            'check_impact': []     # Impact of checking on subsequent performance
         }
+
+        for seq in self.sequences:
+            # Calculate performance decay across positions
+            if seq.completions:
+                # Group by whether checked or not
+                no_check_streak = []
+                current_streak = []
+
+                for completion in seq.completions:
+                    if not completion.checked_before:
+                        current_streak.append(completion.success)
+                    else:
+                        if current_streak:
+                            no_check_streak.append(current_streak)
+                        current_streak = [completion.success]
+
+                if current_streak:
+                    no_check_streak.append(current_streak)
+
+                # Analyze decay within streaks
+                for streak in no_check_streak:
+                    if len(streak) > 1:
+                        # Calculate decay rate
+                        positions = list(range(len(streak)))
+                        successes = [1 if s else 0 for s in streak]
+                        if len(positions) > 1:
+                            # Fit linear trend to see if performance decays
+                            slope, _ = np.polyfit(positions, successes, 1)
+                            decay_metrics['position_decay'].append(slope)
+
+            # Analyze time-based decay
+            time_since_viewing = seq.sequence_hide_time
+            for completion in seq.completions:
+                if completion.start_time:
+                    time_elapsed = completion.start_time - time_since_viewing
+                    decay_metrics['time_decay'].append({
+                        'time_elapsed': time_elapsed,
+                        'success': completion.success,
+                        'position': completion.sequence_position
+                    })
+
+            # Analyze check impact
+            for i, completion in enumerate(seq.completions):
+                if completion.checked_before and i < len(seq.completions) - 1:
+                    # Look at performance after checking
+                    next_completion = seq.completions[i + 1]
+                    decay_metrics['check_impact'].append({
+                        'before_check': completion.success,
+                        'after_check': next_completion.success,
+                        'improvement': next_completion.success and not completion.success
+                    })
+
+        # Calculate summary statistics
+        analysis = {
+            'avg_position_decay': np.mean(decay_metrics['position_decay']) if decay_metrics['position_decay'] else 0,
+            'memory_resilience': sum(1 for d in decay_metrics['position_decay'] if d >= 0) / len(decay_metrics['position_decay']) if decay_metrics['position_decay'] else 0,
+            'check_benefit': np.mean([d['improvement'] for d in decay_metrics['check_impact']]) if decay_metrics['check_impact'] else 0,
+            'decay_type': self._classify_decay_pattern(decay_metrics)
+        }
+
+        self._decay_analysis = analysis
+        return analysis
 
     def identify_chunking_patterns(self) -> Dict:
         """
@@ -293,87 +340,83 @@ class WorkingMemoryAnalyzer:
             'total_improvement': 0
         }
 
-    def _extract_menu_checks(self) -> pd.DataFrame:
-        """Extract menu button press events."""
-        # Filter for button press events
-        button_presses = self.events[self.events['Type'] == EventType.BUTTON_PRESS]
+    def calculate_effective_memory_span(self) -> float:
+        """
+        Calculate the effective working memory span.
 
-        menu_checks = []
-        for _, event in button_presses.iterrows():
-            # Check if this is a menu button press
-            if isinstance(event['Data'], dict):
-                if event['Data'].get('MenuButton', 0) > 0.5:
-                    menu_checks.append(event)
+        Returns:
+            Average number of items remembered without checking
+        """
+        spans = self.calculate_memory_spans()
+        if not spans:
+            return 0
 
-        return pd.DataFrame(menu_checks)
+        # Weight spans by success rate
+        weighted_spans = []
+        for span in spans:
+            weighted_span = span.span_length * span.success_rate
+            weighted_spans.append(weighted_span)
 
-    def _count_stations_between(self, start_time: float, end_time: float) -> List[int]:
-        """Count stations visited between two time points."""
-        window_events = self.events[
-            (self.events['RelativeTime'] >= start_time) &
-            (self.events['RelativeTime'] <= end_time)
-        ]
+        return np.mean(weighted_spans) if weighted_spans else 0
 
-        # Look for task completions or object placements
-        placement_events = window_events[
-            window_events['Type'].isin([
-                EventType.CORRECT_PLACEMENT,
-                EventType.OBJECT_MOVE_END
-            ])
-        ]
+    def analyze_checking_strategy_impact(self) -> Dict:
+        """
+        Analyze how checking strategy affects memory performance.
 
-        stations = []
-        for _, event in placement_events.iterrows():
-            if isinstance(event['Data'], dict):
-                station_id = event['Data'].get('station_id', len(stations))
-                stations.append(station_id)
+        Returns:
+            Dictionary with checking strategy metrics
+        """
+        check_strategies = {
+            'never_check': {'sequences': [], 'performance': []},
+            'early_check': {'sequences': [], 'performance': []},
+            'middle_check': {'sequences': [], 'performance': []},
+            'late_check': {'sequences': [], 'performance': []},
+            'frequent_check': {'sequences': [], 'performance': []}
+        }
 
-        return stations
+        for seq in self.sequences:
+            if seq.num_checks == 0:
+                strategy = 'never_check'
+            elif seq.num_checks >= 3:
+                strategy = 'frequent_check'
+            elif seq.check_positions:
+                avg_pos = np.mean(seq.check_positions)
+                if avg_pos <= 2:
+                    strategy = 'early_check'
+                elif avg_pos >= 5:
+                    strategy = 'late_check'
+                else:
+                    strategy = 'middle_check'
+            else:
+                continue
 
-    def _count_errors_between(self, start_time: float, end_time: float) -> int:
-        """Count errors between two time points."""
-        window_events = self.events[
-            (self.events['RelativeTime'] >= start_time) &
-            (self.events['RelativeTime'] <= end_time)
-        ]
+            check_strategies[strategy]['sequences'].append(seq.sequence_id)
+            check_strategies[strategy]['performance'].append(seq.efficiency)
 
-        return len(window_events[
-            window_events['Type'] == EventType.INCORRECT_PLACEMENT
-        ])
+        # Calculate strategy effectiveness
+        strategy_analysis = {}
+        for strategy, data in check_strategies.items():
+            if data['performance']:
+                strategy_analysis[strategy] = {
+                    'count': len(data['sequences']),
+                    'avg_performance': np.mean(data['performance']),
+                    'consistency': 1 - np.std(data['performance']) if len(data['performance']) > 1 else 1
+                }
 
-    def _estimate_sequence_position(self, time: float) -> int:
-        """Estimate position in the 6-digit sequence based on time."""
-        # Find the most recent task update
-        task_updates = self.events[
-            (self.events['Type'] == EventType.TASK_UPDATE) &
-            (self.events['RelativeTime'] <= time)
-        ]
+        return strategy_analysis
 
-        if len(task_updates) == 0:
-            return 1
+    def _classify_decay_pattern(self, decay_metrics: Dict) -> str:
+        """Classify the type of memory decay pattern."""
+        if not decay_metrics['position_decay']:
+            return 'insufficient_data'
 
-        last_task_time = task_updates.iloc[-1]['RelativeTime']
+        avg_decay = np.mean(decay_metrics['position_decay'])
 
-        # Count completions since last task
-        completions = self.events[
-            (self.events['RelativeTime'] >= last_task_time) &
-            (self.events['RelativeTime'] <= time) &
-            (self.events['Type'].isin([
-                EventType.CORRECT_PLACEMENT,
-                EventType.INCORRECT_PLACEMENT
-            ]))
-        ]
-
-        position = len(completions) % SEQUENCE_LENGTH
-        return max(1, min(position + 1, SEQUENCE_LENGTH))
-
-    def _get_events_at_position(self, position: int) -> pd.DataFrame:
-        """Get events occurring at a specific sequence position."""
-        position_events = []
-
-        for _, event in self.events.iterrows():
-            est_position = self._estimate_sequence_position(event['RelativeTime'])
-            if est_position == position:
-                position_events.append(event)
-
-        return pd.DataFrame(position_events)
+        if avg_decay < -0.1:
+            return 'rapid_decay'
+        elif avg_decay < 0:
+            return 'gradual_decay'
+        elif avg_decay > 0.1:
+            return 'improvement'
+        else:
+            return 'stable'
