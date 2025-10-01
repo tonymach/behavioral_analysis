@@ -362,7 +362,142 @@
 
 ---
 
-## 🎯 Recommended Implementation Order
+## 🏥 CLINICAL HYPOTHESES (Priority Addition)
+
+### New Section: PPCS Recovery Hypotheses Dashboard
+
+**Purpose:** Test 5 core behavioral hypotheses for post-persistent concussion syndrome recovery
+
+**Implementation:** Single dashboard page with 5 hypothesis tests
+
+#### Hypothesis 1: Early Adaptation Predicts Recovery ⭐⭐⭐
+**Clinical Question:** Do patients who adapt faster to inverted controls in sessions 1-3 show greater overall improvement by session 12-16?
+
+**Metrics:**
+- Trials to baseline accuracy with inverted controls (sessions 1-3)
+- Final composite score (session 12+)
+- Correlation between early adaptation rate and final outcome
+
+**Dashboard Output:**
+- Per-patient: "Supports" / "Doesn't Support" (binary)
+- Group: Correlation coefficient, p-value, scatterplot
+- Clinical interpretation: "Fast early adapters show X% better outcomes"
+
+**Data Sources:**
+- Type 4 (IsMirrored flag)
+- Type 11/12 (placement outcomes)
+- Questionnaire data (pre/post scores)
+
+---
+
+#### Hypothesis 2: Complexity Breakdown Point Shifts ⭐⭐⭐
+**Clinical Question:** Does the task complexity threshold (where performance collapses) increase with recovery?
+
+**Metrics:**
+- Accuracy on 1-bird vs 2-bird vs 3-bird tasks per session
+- Complexity breakdown threshold: When accuracy drops >30%
+- Threshold progression across sessions
+
+**Dashboard Output:**
+- Per-patient: Threshold shift graph (session × complexity)
+- Binary: "Threshold increased" / "No change"
+- Group: Average threshold improvement
+
+**Data Sources:**
+- Type 10 (NumberOfBirds)
+- Type 11/12 (success/failure)
+
+---
+
+#### Hypothesis 3: Strategic Checking U-Curve ⭐⭐
+**Clinical Question:** Does menu check frequency follow U-shape (high→low→high as patients gain confidence then push limits)?
+
+**Metrics:**
+- Menu checks per sequence attempt (Type 18)
+- Session-by-session check frequency
+- U-curve detection: Identify inflection points
+
+**Dashboard Output:**
+- Per-patient: Check frequency curve with U-pattern detection
+- Binary: "Shows U-curve" / "Linear/Other pattern"
+- Group: % showing U-pattern
+
+**Data Sources:**
+- Type 18 (menu checks)
+- Type 10 (sequence starts)
+
+---
+
+#### Hypothesis 4: Efficiency Recovers Before Speed ⭐⭐
+**Clinical Question:** Do patients regain smooth movement paths before regaining normal speed?
+
+**Metrics:**
+- Path efficiency: Actual distance / Optimal distance
+- Movement speed: Distance / Duration
+- Normalization rate comparison (efficiency vs speed)
+
+**Dashboard Output:**
+- Per-patient: Dual timeline (efficiency & speed recovery)
+- Binary: "Efficiency first" / "Speed first" / "Together"
+- Group: % showing efficiency-first pattern
+
+**Data Sources:**
+- Type 4/6 (TotalDistance, Duration)
+- Type 9 (HMDPos for path reconstruction)
+
+---
+
+#### Hypothesis 5: Error Type Evolution ⭐⭐
+**Clinical Question:** Do error patterns shift from random (confusion) to systematic (rushing) with recovery?
+
+**Metrics:**
+- Error type classification:
+  - Random: No pattern in incorrect nest choices
+  - Perseverative: Repeating same incorrect nest
+  - Speed-accuracy tradeoff: Faster movements → errors
+- Session-by-session error type distribution
+
+**Dashboard Output:**
+- Per-patient: Error type timeline (stacked bar chart)
+- Binary: "Shows progression" / "No pattern change"
+- Group: Dominant pattern trajectory
+
+**Data Sources:**
+- Type 12 (incorrect placements)
+- Type 4/6 (movement speed)
+- Type 10 (task context)
+
+---
+
+## 🎯 UPDATED Implementation Order
+
+### Phase 0: Clinical Hypotheses (HIGHEST PRIORITY) 🏥
+**NEW: Clinical Hypotheses Dashboard** - Single page, 5 hypothesis tests (8-10 hours)
+- Hypothesis 1: Early adaptation predicts recovery
+- Hypothesis 2: Complexity breakdown threshold shifts
+- Hypothesis 3: Strategic checking U-curve
+- Hypothesis 4: Efficiency recovers before speed
+- Hypothesis 5: Error type evolution
+
+**Output Format:**
+```
+┌─────────────────────────────────────┐
+│ Hypothesis 1: Early Adaptation      │
+├─────────────────────────────────────┤
+│ FAR1: ✓ Supports (r=0.85, p<0.01)  │
+│ FAR2: ✓ Supports (r=0.72, p<0.05)  │
+│ FAR3: ✗ Doesn't Support (r=0.15)   │
+│ FAR4: ✓ Supports (r=0.68, p<0.05)  │
+│ ...                                 │
+│                                     │
+│ Group: 71% support (5/7 patients)   │
+│ Mean r=0.65, p<0.01                 │
+│                                     │
+│ Clinical Interpretation:            │
+│ Fast early adapters show 34% better │
+│ outcomes on final assessments       │
+└─────────────────────────────────────┘
+```
 
 ### Phase 1: Core Task Analysis (Week 1)
 1. ✅ Update Overview page with task complexity metrics
