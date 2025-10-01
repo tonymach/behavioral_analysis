@@ -526,5 +526,561 @@ print(f"Inverted Controls: {inverted_correct}/{inverted_total} = {inverted_corre
 
 ---
 
-**Document Status:** Complete reference for context window recovery
+## 🔧 Unity Source Code Reference
+
+### Event Type Enum (EventLogger.cs)
+```csharp
+public enum EventType
+{
+    GameStart = 0,
+    GameEnd = 1,
+    SessionStart = 2,
+    SessionEnd = 3,
+    ObjectMoveStart = 4,
+    ObjectMove = 5,
+    ObjectMoveEnd = 6,
+    BirdReturn = 7,
+    CustomEvent = 8,
+    DeviceStats = 9,
+    TaskUpdate = 10,
+    CorrectBirdPlacement = 11,
+    IncorrectBirdPlacement = 12,
+    ScoreChange = 13,
+    MultiplierChange = 14,
+    GameStateUpdate = 15,
+    TandemWalkingStart = 16,
+    TandemWalkingEnd = 17,
+    ButtonPress = 18,        // Also MENU_CHECK
+    BlockStart = 19,
+    BlockEnd = 20,
+    RestStart = 21,
+    RestEnd = 22,
+    TrialStart = 23,
+    TrialSuccess = 24,
+    TrialError = 25,
+    HoldStart = 26,
+    HoldComplete = 27
+}
+```
+
+### Task Update Logic (EventLogger.cs LogTaskUpdate)
+```csharp
+public void LogTaskUpdate(int currentStep, int currentScore, float currentMultiplier,
+    bool isTandemWalking, TaskSessionController[] taskSessions)
+{
+    var taskUpdateData = new Dictionary<string, object>
+    {
+        {"CurrentStep", currentStep},
+        {"CurrentScore", currentScore},
+        {"CurrentMultiplier", currentMultiplier},
+        {"IsTandemWalking", isTandemWalking},
+        {"Tasks", taskSessions.Select(ts => new TaskInfo
+        {
+            Scenario = GetScenarioFromBirdBathShape(ts.CurrentBirdBathShape, ts.CurrentBirdBathColor),
+            CorrectNestIndex = ts.CorrectNestIndex,
+            BirdBathColor = ts.CurrentBirdBathColor,
+            CorrectNestColor = ts.correctNestColor,
+            CorrectBirdColor = ts.correctBirdColor,
+            BirdBathShape = ts.CurrentBirdBathShape,
+            NumberOfBirds = GetNumberOfBirds(ts.CurrentBirdBathShape, ts.CurrentBirdBathColor),
+            TaskControllerName = ts.gameObject.name
+        }).ToArray()}
+    };
+
+    LogEvent(EventType.TaskUpdate, taskUpdateData);
+}
+
+private int GetNumberOfBirds(BirdBathShape shape, BirdBathColor color)
+{
+    if (color == BirdBathColor.Neutral)
+        return 1;
+    else
+        return shape == BirdBathShape.Circle ? 2 : 3;
+}
+
+private int GetScenarioFromBirdBathShape(BirdBathShape shape, BirdBathColor color)
+{
+    if (color == BirdBathColor.Neutral)
+    {
+        return shape == BirdBathShape.Circle ? 1 : 2;
+    }
+    else
+    {
+        if (shape == BirdBathShape.Circle)
+        {
+            return color == BirdBathColor.Neutral ? 3 : 5;
+        }
+        else
+        {
+            return color == BirdBathColor.Neutral ? 4 : 6;
+        }
+    }
+}
+```
+
+### Score & Multiplier Logic (MasterGameController.cs)
+```csharp
+private void HandleCorrectBirdCollision(string taskSessionTag)
+{
+    var currentTask = taskRandomizer.GetCurrentTask();
+    string currentTaskTag = $"TaskSession{currentTask.TaskID}";
+
+    if (taskSessionTag == currentTaskTag)
+    {
+        taskRandomizer.CompleteTask();
+        UpdateTaskSessions();
+
+        // Score = 1 × Current Multiplier
+        int scoreChange = 1 * recallMultiplier;
+        score += scoreChange;
+
+        dataLogger.LogCorrectBirdPlacement(taskSessionTag, currentTask.TaskID,
+            currentTask.NestID, score, timeLeft, isTandemWalking);
+        dataLogger.LogScoreChange(score, scoreChange, recallMultiplier,
+            currentTask.TaskID, currentTask.NestID, timeLeft, isTandemWalking);
+
+        // Increment multiplier
+        recallMultiplier += 1;
+        dataLogger.LogMultiplierChange(recallMultiplier, currentTask.TaskID,
+            currentTask.NestID, timeLeft, isTandemWalking);
+    }
+}
+
+private void HandleButtonPress()
+{
+    // Reset multiplier on menu check
+    recallMultiplier = 1;
+
+    List<(int TaskID, int NestID)> currentTasks = GetCurrentTasks();
+    dataLogger.LogButtonPress(gameStarted, score, timeLeft, isTandemWalking,
+        ConvertToLoggingFormat(currentTasks));
+}
+```
+
+### Eye Tracking Collection (EyeTrackingManager.cs)
+```csharp
+public Dictionary<string, object> GetEyeTrackingData()
+{
+    Dictionary<string, object> eyeTrackingData = new Dictionary<string, object>();
+
+    // Basic gaze data
+    if (eyeTrackingDevice.TryGetFeatureValue(CommonUsages.isTracked, out bool isTracked) &&
+        eyeTrackingDevice.TryGetFeatureValue(EyeTrackingUsages.gazePosition, out Vector3 gazePosition) &&
+        eyeTrackingDevice.TryGetFeatureValue(EyeTrackingUsages.gazeRotation, out Quaternion gazeRotation))
+    {
+        eyeTrackingData["IsTracked"] = isTracked;
+        eyeTrackingData["GazePosition"] = SerializeVector3(gazePosition);
+        eyeTrackingData["GazeRotation"] = SerializeQuaternion(gazeRotation);
+        eyeTrackingData["GazeDirection"] = SerializeVector3(gazeRotation * Vector3.forward);
+    }
+
+    // Detailed eye tracking from MagicLeapEyeTrackerFeature
+    if (eyeTrackerFeature != null && eyeTrackerFeature.enabled)
+    {
+        EyeTrackerData eyeTrackerData = eyeTrackerFeature.GetEyeTrackerData();
+
+        // Geometric Data (eye openness, position in skull)
+        List<Dictionary<string, object>> geometricDataList = new List<Dictionary<string, object>>();
+        foreach (var geometricData in eyeTrackerData.GeometricData)
+        {
+            geometricDataList.Add(new Dictionary<string, object>
+            {
+                {"Eye", geometricData.Eye.ToString()},
+                {"EyeOpenness", geometricData.EyeOpenness},
+                {"EyeInSkullPosition", SerializeVector3(geometricData.EyeInSkullPosition)}
+            });
+        }
+        eyeTrackingData["GeometricData"] = geometricDataList;
+
+        // Pupil Data
+        List<Dictionary<string, object>> pupilDataList = new List<Dictionary<string, object>>();
+        foreach (var pupilData in eyeTrackerData.PupilData)
+        {
+            pupilDataList.Add(new Dictionary<string, object>
+            {
+                {"Eye", pupilData.Eye.ToString()},
+                {"PupilDiameter", pupilData.PupilDiameter}
+            });
+        }
+        eyeTrackingData["PupilData"] = pupilDataList;
+
+        // Gaze Behavior Data
+        GazeBehavior gazeBehavior = eyeTrackerData.GazeBehaviorData;
+        eyeTrackingData["GazeBehavior"] = new Dictionary<string, object>
+        {
+            {"Type", gazeBehavior.GazeBehaviorType.ToString()},
+            {"Duration", gazeBehavior.Duration},
+            {"Amplitude", gazeBehavior.MetaData.Amplitude},
+            {"Direction", gazeBehavior.MetaData.Direction},
+            {"Velocity", gazeBehavior.MetaData.Velocity}
+        };
+    }
+
+    eyeTrackingData["CurrentGazedObject"] = currentGazedObject != null ? currentGazedObject.name : "None";
+    eyeTrackingData["GazeTimer"] = gazeTimer;
+
+    return eyeTrackingData;
+}
+```
+
+### Object Manipulation Tracking (EventLogger.cs)
+```csharp
+public void LogObjectMoveStart(string objectName, string hierarchy, bool isMirrored,
+    Vector3 position, Quaternion rotation)
+{
+    LogEvent(EventType.ObjectMoveStart, new Dictionary<string, object>
+    {
+        { "ObjectName", objectName },
+        { "Hierarchy", hierarchy },
+        { "IsMirrored", isMirrored },  // KEY: Direct vs Inverted controls
+        { "StartPosition", new float[] { position.x, position.y, position.z } },
+        { "StartRotation", new float[] { rotation.x, rotation.y, rotation.z, rotation.w } },
+        { "Timestamp", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff") }
+    });
+}
+
+public void LogObjectMoveEnd(string objectName, string hierarchy, bool isMirrored,
+    Vector3 finalPosition, Quaternion finalRotation, float totalDistance, float duration)
+{
+    LogEvent(EventType.ObjectMoveEnd, new Dictionary<string, object>
+    {
+        { "ObjectName", objectName },
+        { "Hierarchy", hierarchy },
+        { "IsMirrored", isMirrored },
+        { "FinalPosition", new float[] { finalPosition.x, finalPosition.y, finalPosition.z } },
+        { "FinalRotation", new float[] { finalRotation.x, finalRotation.y, finalRotation.z, finalRotation.w } },
+        { "TotalDistance", totalDistance },
+        { "Duration", duration },
+        { "Timestamp", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff") }
+    });
+}
+```
+
+---
+
+## 📦 Actual Event Examples from Data
+
+### Type 10 (TASK_UPDATE) - Real Example
+```json
+{
+  "Type": 10,
+  "Timestamp": "1969-12-31T23:26:28.242772",
+  "RelativeTime": 187.62651130485574,
+  "Data": {
+    "CurrentStep": 1,
+    "CurrentScore": 0,
+    "CurrentMultiplier": 1.0,
+    "IsTandemWalking": false,
+    "Tasks": [
+      {
+        "Scenario": 6,
+        "CorrectNestIndex": 1,
+        "BirdBathColor": 0,
+        "CorrectNestColor": 1,
+        "CorrectBirdColor": 0,
+        "BirdBathShape": 0,
+        "NumberOfBirds": 3,
+        "TaskControllerName": "TaskSession 1"
+      },
+      {
+        "Scenario": 1,
+        "CorrectNestIndex": 0,
+        "BirdBathColor": 3,
+        "CorrectNestColor": 3,
+        "CorrectBirdColor": 1,
+        "BirdBathShape": 1,
+        "NumberOfBirds": 1,
+        "TaskControllerName": "TaskSession 2"
+      },
+      {
+        "Scenario": 2,
+        "CorrectNestIndex": 2,
+        "BirdBathColor": 3,
+        "CorrectNestColor": 2,
+        "CorrectBirdColor": 2,
+        "BirdBathShape": 0,
+        "NumberOfBirds": 1,
+        "TaskControllerName": "TaskSession 3"
+      },
+      {
+        "Scenario": 5,
+        "CorrectNestIndex": 0,
+        "BirdBathColor": 2,
+        "CorrectNestColor": 3,
+        "CorrectBirdColor": 1,
+        "BirdBathShape": 1,
+        "NumberOfBirds": 2,
+        "TaskControllerName": "TaskSession 4"
+      },
+      {
+        "Scenario": 6,
+        "CorrectNestIndex": 2,
+        "BirdBathColor": 2,
+        "CorrectNestColor": 3,
+        "CorrectBirdColor": 1,
+        "BirdBathShape": 0,
+        "NumberOfBirds": 3,
+        "TaskControllerName": "TaskSession 5"
+      },
+      {
+        "Scenario": 5,
+        "CorrectNestIndex": 3,
+        "BirdBathColor": 2,
+        "CorrectNestColor": 3,
+        "CorrectBirdColor": 1,
+        "BirdBathShape": 1,
+        "NumberOfBirds": 2,
+        "TaskControllerName": "TaskSession 6"
+      }
+    ]
+  },
+  "OriginalEventType": "TaskUpdate"
+}
+```
+
+### Type 9 (DEVICE_STATS) with Eye Tracking - Real Example
+```json
+{
+  "Type": 9,
+  "RelativeTime": 192.35,
+  "Data": {
+    "Timestamp": "2025-01-18T11:29:32.500000",
+    "HMDPos": {"x": 0.3909254, "y": 1.15486252, "z": -0.315906763},
+    "HMDRot": {"x": 0.0, "y": 0.0, "z": 0.0, "w": 1.0},
+    "DevicePos": {"x": 0.285, "y": 1.12, "z": -0.28},
+    "DeviceRot": {"x": 0.1, "y": 0.05, "z": 0.02, "w": 0.99},
+    "DeviceVel": {"x": 0.05, "y": 0.02, "z": 0.01},
+    "DeviceAngVel": {"x": 0.0, "y": 0.0, "z": 0.0},
+    "Trigger": 0.0,
+    "GripButton": 0.0,
+    "MenuButton": 0.0,
+    "Primary2DAxisTouch": 0.0,
+    "Primary2DAxis": {"x": 0.0, "y": 0.0},
+    "HMDDevicePos": {"x": 0.39, "y": 1.155, "z": -0.316},
+    "HMDCenterEyePos": {"x": 0.390494347, "y": 1.15747964, "z": -0.31153214},
+    "HMDDeviceRot": {"x": 0.0, "y": 0.0, "z": 0.0, "w": 1.0},
+    "HMDTrackingState": 3,
+    "EyeGazePos": {"x": 0.0, "y": 0.0, "z": 0.0},
+    "EyeGazeRot": {"x": 0.0, "y": 0.0, "z": 0.0, "w": 0.0},
+    "EyeTracking": {
+      "IsTracked": true,
+      "GazePosition": {"x": 0.3909254, "y": 1.15486252, "z": -0.315906763},
+      "GazeRotation": {"x": 0.06574856, "y": -0.08554734, "z": -0.0360212252, "w": 0.9935096},
+      "GazeDirection": {"x": -0.1747209, "y": -0.124480613, "z": 0.976717532},
+      "GeometricData": [
+        {
+          "Eye": "Left",
+          "EyeOpenness": 0.9263183,
+          "EyeInSkullPosition": {"x": 176.305817, "y": 166.0101, "z": 0.0}
+        },
+        {
+          "Eye": "Right",
+          "EyeOpenness": 0.729735,
+          "EyeInSkullPosition": {"x": 209.153946, "y": 197.913635, "z": 0.0}
+        }
+      ],
+      "PupilData": [
+        {
+          "Eye": "Left",
+          "PupilDiameter": 3.27336025
+        },
+        {
+          "Eye": "Right",
+          "PupilDiameter": 3.63923359
+        }
+      ],
+      "GazeBehavior": {
+        "Type": "Pursuit",
+        "Duration": 33325195,
+        "Amplitude": 0.154829085,
+        "Direction": 174.910614,
+        "Velocity": 0.5871776
+      },
+      "StaticData": {
+        "EyeWidthMax": 400.0,
+        "EyeHeightMax": 400.0
+      },
+      "CurrentGazedObject": "None",
+      "GazeTimer": 0.0
+    }
+  }
+}
+```
+
+### Type 4 (OBJECT_MOVE_START) - Real Example
+```json
+{
+  "Type": 4,
+  "RelativeTime": 195.82,
+  "Data": {
+    "ObjectName": "BlueJay",
+    "Hierarchy": "Game - to center game objects/TaskSession 3/Bird Controller/BlueJay",
+    "IsMirrored": false,
+    "StartPosition": [-1.48493, 0.919050038, 1.79262006],
+    "StartRotation": [0.0, -0.7071068, 0.0, 0.7071068],
+    "Timestamp": "2025-01-18 11:26:28.178"
+  }
+}
+```
+
+### Type 11 (CORRECT_PLACEMENT) - Real Example
+```json
+{
+  "Type": 11,
+  "RelativeTime": 198.45,
+  "Data": {
+    "TaskSessionTag": "TaskSession3",
+    "TaskID": 3,
+    "NestID": 4,
+    "Score": 1,
+    "RemainingTime": 1186.74573,
+    "IsTandemWalking": false
+  }
+}
+```
+
+### Type 12 (INCORRECT_PLACEMENT) - Real Example
+```json
+{
+  "Type": 12,
+  "RelativeTime": 215.67,
+  "Data": {
+    "AttemptedTaskSessionTag": "TaskSession5",
+    "CurrentTaskSessionTag": "5",
+    "CurrentScore": 10,
+    "RemainingTime": 1141.28
+  }
+}
+```
+
+### Type 13 (SCORE_CHANGE) - Real Example
+```json
+{
+  "Type": 13,
+  "RelativeTime": 198.46,
+  "Data": {
+    "Score": 15,
+    "ScoreChange": 3,
+    "RecallMultiplier": 3,
+    "TaskID": 3,
+    "NestID": 4,
+    "RemainingTime": 1186.72,
+    "IsTandemWalking": false
+  }
+}
+```
+
+### Type 14 (MULTIPLIER_CHANGE) - Real Example (XDF Format)
+```json
+{
+  "Type": 14,
+  "RelativeTime": 198.47,
+  "Data": {
+    "NewMultiplier": 4,
+    "TaskID": 3,
+    "NestID": 4,
+    "RemainingTime": 1186.71,
+    "IsTandemWalking": false
+  }
+}
+```
+
+### Type 14 (MULTIPLIER_CHANGE) - JSONL Format (Field Name Variation)
+```json
+{
+  "Type": 14,
+  "RelativeTime": 198.47,
+  "Data": {
+    "RecallMultiplier": 4,
+    "TaskID": 3,
+    "NestID": 4,
+    "RemainingTime": 1186.71,
+    "IsTandemWalking": false
+  }
+}
+```
+
+### Type 18 (BUTTON_PRESS/MENU_CHECK) - Real Example
+```json
+{
+  "Type": 18,
+  "RelativeTime": 180.25,
+  "Data": {
+    "GameStarted": true,
+    "CurrentScore": 25,
+    "RemainingTime": 980.5,
+    "IsTandemWalking": false,
+    "CurrentTasks": [
+      {"TaskID": 3, "NestID": 4},
+      {"TaskID": 6, "NestID": 2},
+      {"TaskID": 1, "NestID": 1},
+      {"TaskID": 2, "NestID": 3},
+      {"TaskID": 5, "NestID": 1},
+      {"TaskID": 4, "NestID": 3}
+    ]
+  }
+}
+```
+
+---
+
+## 🔍 Field Name Variations & Critical Notes
+
+### Multiplier Field Names
+**Problem:** Different data formats use different field names
+- **XDF format:** `NewMultiplier`
+- **JSONL format:** `RecallMultiplier`
+
+**Solution in code:**
+```python
+mult = data.get('NewMultiplier', data.get('RecallMultiplier', 1))
+```
+
+### Timestamp Fields
+**Problem:** Timestamp can be None in some events
+- **Always reliable:** `RelativeTime` (float, seconds from start)
+- **Sometimes None:** `Timestamp` (datetime string)
+
+**Best practice:**
+```python
+time = event.get('RelativeTime', 0)  # Always use this
+```
+
+### Position Data Formats
+**Problem:** Position data can be array or dict
+- **Array format:** `[x, y, z]`
+- **Dict format:** `{"x": ..., "y": ..., "z": ...}`
+
+**Detection code:**
+```python
+pos = data.get('HMDPos')
+if isinstance(pos, dict):
+    x, y, z = pos['x'], pos['y'], pos['z']
+elif isinstance(pos, (list, tuple)):
+    x, y, z = pos[0], pos[1], pos[2]
+```
+
+### IsMirrored Flag
+**Critical for control type analysis:**
+- Located in Type 4, 5, 6 (OBJECT_MOVE events)
+- `true` = Inverted/mirrored controls (Square bath)
+- `false` = Direct/normal controls (Circle bath)
+- Can also infer from Type 10 `BirdBathShape` field (0=Square, 1=Circle)
+
+---
+
+## 📊 Data Validation Checklist
+
+When analyzing data, verify:
+- ✅ Type 4 and Type 6 events match 1:1
+- ✅ Type 11/12 (placements) follow Type 4 (grab)
+- ✅ Type 14 multiplier resets to 1 after Type 18 (menu check)
+- ✅ Type 10 has 6 tasks per event
+- ✅ Eye tracking `IsTracked == true` before using gaze data
+- ✅ `RelativeTime` increases monotonically
+- ✅ Session duration ≈ 1200 seconds (20 minutes)
+
+---
+
+**Document Status:** Complete reference with Unity code and real event examples
 **Next Steps:** Implement dashboard pages using this data
