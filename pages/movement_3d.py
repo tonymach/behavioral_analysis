@@ -94,7 +94,7 @@ def show():
     # Device selection
     device_type = st.radio(
         "Device to Track:",
-        ["HMD (Headset)", "Controller", "Both"],
+        ["HMD (Headset)", "Controller", "Both (Side-by-Side)", "Both (Same Space)"],
         horizontal=True,
         key='device_selector'
     )
@@ -105,16 +105,22 @@ def show():
     with st.spinner('Loading movement data...'):
 
         # Create 3D plots
-        if device_type == "Both":
+        if device_type == "Both (Side-by-Side)":
             fig = make_subplots(
                 rows=1, cols=2,
                 specs=[[{'type': 'scatter3d'}, {'type': 'scatter3d'}]],
                 subplot_titles=('HMD Movement', 'Controller Movement')
             )
-            plot_both = True
+            plot_side_by_side = True
+            plot_same_space = False
+        elif device_type == "Both (Same Space)":
+            fig = go.Figure()
+            plot_side_by_side = False
+            plot_same_space = True
         else:
             fig = go.Figure()
-            plot_both = False
+            plot_side_by_side = False
+            plot_same_space = False
 
         colors = ['#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd', '#8c564b', '#e377c2']
 
@@ -126,7 +132,7 @@ def show():
                 continue
 
             # Extract positions
-            if device_type in ["HMD (Headset)", "Both"]:
+            if device_type in ["HMD (Headset)", "Both (Side-by-Side)", "Both (Same Space)"]:
                 hmd_positions = extract_positions(events, 'HMDPos')
 
                 if hmd_positions:
@@ -150,19 +156,19 @@ def show():
                             size=2,
                             color=times,
                             colorscale='Viridis',
-                            showscale=(idx == 0),
-                            colorbar=dict(title='Time (s)', x=1.15) if idx == 0 else None
+                            showscale=(idx == 0 and not plot_same_space),
+                            colorbar=dict(title='Time (s)', x=1.15) if idx == 0 and not plot_same_space else None
                         ),
                         hovertemplate='<b>%{text}</b><br>X: %{x:.2f}m<br>Y: %{y:.2f}m<br>Z: %{z:.2f}m<br>Time: %{marker.color:.1f}s',
                         text=[session] * len(x)
                     )
 
-                    if plot_both:
+                    if plot_side_by_side:
                         fig.add_trace(trace, row=1, col=1)
                     else:
                         fig.add_trace(trace)
 
-            if device_type in ["Controller", "Both"]:
+            if device_type in ["Controller", "Both (Side-by-Side)", "Both (Same Space)"]:
                 controller_positions = extract_positions(events, 'DevicePos')
 
                 if controller_positions:
@@ -186,14 +192,14 @@ def show():
                             size=2,
                             color=times,
                             colorscale='Plasma',
-                            showscale=(idx == 0 and not plot_both),
-                            colorbar=dict(title='Time (s)', x=1.15) if idx == 0 and not plot_both else None
+                            showscale=(idx == 0 and not plot_side_by_side and not plot_same_space),
+                            colorbar=dict(title='Time (s)', x=1.15) if idx == 0 and not plot_side_by_side and not plot_same_space else None
                         ),
                         hovertemplate='<b>%{text}</b><br>X: %{x:.2f}m<br>Y: %{y:.2f}m<br>Z: %{z:.2f}m<br>Time: %{marker.color:.1f}s',
                         text=[session] * len(x)
                     )
 
-                    if plot_both:
+                    if plot_side_by_side:
                         fig.add_trace(trace, row=1, col=2)
                     else:
                         fig.add_trace(trace)
@@ -203,7 +209,7 @@ def show():
             eye=dict(x=1.5, y=1.5, z=1.5)
         )
 
-        if plot_both:
+        if plot_side_by_side:
             fig.update_scenes(
                 xaxis_title="X (meters)",
                 yaxis_title="Y (meters)",
