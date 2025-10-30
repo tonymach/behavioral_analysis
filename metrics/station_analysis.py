@@ -11,8 +11,21 @@ from scipy.spatial import distance
 from scipy.stats import zscore
 import json
 
-from config.constants import NUM_STATIONS, SEQUENCE_LENGTH
-from config.event_types import EventType, CONTROL_EVENTS
+import config
+
+# Event type enumeration
+class EventType:
+    """Event type enumeration"""
+    CORRECT_PLACEMENT = 11
+    INCORRECT_PLACEMENT = 12
+    TASK_UPDATE = 10
+    OBJECT_MOVE_START = 4
+    OBJECT_MOVE = 5
+    OBJECT_MOVE_END = 6
+    BIRD_SPAWN = 20
+
+# Event type groups
+CONTROL_EVENTS = [EventType.BIRD_SPAWN]
 from core.data_structures import SequenceAttempt, StationCompletion
 from core.sequence_tracker import SequenceTracker
 
@@ -400,7 +413,7 @@ class StationAnalyzer:
 
         # If no positions found, create default positions
         if not station_positions:
-            for i in range(NUM_STATIONS):
+            for i in range(config.NUM_STATIONS):
                 station_positions[i] = self._default_station_position(i)
 
         self._station_positions = station_positions

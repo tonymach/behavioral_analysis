@@ -14,11 +14,16 @@ from scipy import stats, optimize, signal
 from sklearn.linear_model import LinearRegression
 from sklearn.preprocessing import PolynomialFeatures
 
-from config.constants import (
-    NUM_STATIONS,
-    SEQUENCE_LENGTH,
-    SUCCESS_THRESHOLD
-)
+import config
+
+# Event type enumeration (imported in methods)
+class EventType:
+    """Event type enumeration"""
+    TASK_COMPLETED = 10
+    ERROR = 12
+    BUTTON_PRESS = 18
+    OBJECT_GRAB = 19
+    OBJECT_RELEASE = 20
 
 
 class LearningPhase(Enum):
@@ -233,7 +238,6 @@ class LearningCurveExtractor:
         weights = 0.0
 
         # Success rate
-        from config.event_types import EventType
         successes = len(events[events['EventType'] == EventType.TASK_COMPLETED])
         errors = len(events[events['EventType'] == EventType.ERROR])
 
@@ -558,7 +562,6 @@ class LearningCurveExtractor:
     def _calculate_success_rate(self, events: pd.DataFrame) -> float:
         """Calculate success rate for a session"""
 
-        from config.event_types import EventType
         successes = len(events[events['EventType'] == EventType.TASK_COMPLETED])
         total_attempts = successes + len(events[events['EventType'] == EventType.ERROR])
 
@@ -569,7 +572,6 @@ class LearningCurveExtractor:
     def _calculate_completion_speed(self, events: pd.DataFrame) -> float:
         """Calculate average completion speed"""
 
-        from config.event_types import EventType
         completions = events[events['EventType'] == EventType.TASK_COMPLETED]
 
         if len(completions) > 1:
@@ -581,7 +583,6 @@ class LearningCurveExtractor:
     def _calculate_error_rate(self, events: pd.DataFrame) -> float:
         """Calculate error rate"""
 
-        from config.event_types import EventType
         errors = len(events[events['EventType'] == EventType.ERROR])
         total_events = len(events)
 
@@ -603,7 +604,6 @@ class LearningCurveExtractor:
     def _calculate_memory_span(self, events: pd.DataFrame) -> float:
         """Calculate working memory span"""
 
-        from config.event_types import EventType
         menu_checks = events[events['EventType'] == EventType.BUTTON_PRESS]
 
         if len(menu_checks) < 2:

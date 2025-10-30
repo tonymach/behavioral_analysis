@@ -150,6 +150,7 @@ def show():
             seq_df = pd.DataFrame([{
                 'Check #': s['index'] + 1,
                 'Time (s)': f"{s['time']:.1f}",
+                'Tasks Done': s['tasks_before_check'],
                 'Sequence': ' → '.join(map(str, s['sequence'])),
                 'Score': s['score']
             } for s in sequences])
@@ -157,30 +158,33 @@ def show():
             st.dataframe(seq_df, use_container_width=True, hide_index=True)
 
         with col2:
-            st.write("**Check Distribution:**")
+            st.write("**Memory Performance:**")
 
-            # Time between checks
-            if len(sequences) > 1:
-                intervals = []
-                for i in range(len(sequences) - 1):
-                    intervals.append(sequences[i+1]['time'] - sequences[i]['time'])
+            # Tasks completed before checking
+            tasks_before_check = [s['tasks_before_check'] for s in sequences]
+
+            if tasks_before_check:
+                avg_tasks = sum(tasks_before_check) / len(tasks_before_check)
 
                 fig = go.Figure()
-                fig.add_trace(go.Box(
-                    y=intervals,
-                    name='Check Intervals',
-                    marker_color='lightblue'
+                fig.add_trace(go.Histogram(
+                    x=tasks_before_check,
+                    nbinsx=7,
+                    marker_color='lightgreen',
+                    name='Tasks Before Check'
                 ))
                 fig.update_layout(
-                    yaxis_title="Time between checks (s)",
+                    xaxis_title="Tasks Completed Before Checking",
+                    yaxis_title="Frequency",
                     height=300,
-                    showlegend=False
+                    showlegend=False,
+                    xaxis=dict(range=[-0.5, 6.5], dtick=1)
                 )
                 st.plotly_chart(fig, use_container_width=True)
 
-                st.metric("Avg Check Interval", f"{sum(intervals)/len(intervals):.1f}s")
+                st.metric("Avg Tasks Before Check", f"{avg_tasks:.1f} / 6")
             else:
-                st.info("Need at least 2 checks to calculate intervals")
+                st.info("No task completion data available")
 
     else:
         st.warning(f"No sequence data found for {selected_session}")

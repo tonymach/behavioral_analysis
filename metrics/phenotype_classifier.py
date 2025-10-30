@@ -13,12 +13,7 @@ from sklearn.decomposition import PCA
 import warnings
 warnings.filterwarnings('ignore')
 
-from config.constants import (
-    FREQUENT_CHECKER_THRESHOLD,
-    RARE_CHECKER_THRESHOLD,
-    HIGH_PERFORMER_THRESHOLD,
-    LOW_PERFORMER_THRESHOLD
-)
+import config
 
 
 @dataclass
@@ -226,7 +221,7 @@ class PhenotypeClassifier:
         cautious_score = 0
         if features.get('menu_check_rate', 0) > 5:  # >5 checks/min
             cautious_score += 0.4
-        if features.get('targeting_accuracy', 0) > HIGH_PERFORMER_THRESHOLD:
+        if features.get('targeting_accuracy', 0) > config.HIGH_PERFORMER_THRESHOLD:
             cautious_score += 0.3
         if features.get('error_recovery_time', 0) < 2:
             cautious_score += 0.3

@@ -8,7 +8,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from tests.base import TestCase
-from config.event_types import EventType
 
 
 class SequenceTrackingTests(TestCase):

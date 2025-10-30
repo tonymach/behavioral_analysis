@@ -8,7 +8,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from tests.base import TestCase
-from config.event_types import EventType
 
 
 class DataQualityTests(TestCase):
@@ -135,16 +134,14 @@ class DataQualityTests(TestCase):
 
         # Critical events for game
         required = {
-            EventType.TASK_UPDATE: "Task updates (sequences)",
-            EventType.CORRECT_PLACEMENT: "Correct placements",
-            EventType.SCORE_CHANGE: "Score changes"
+            10: "Task updates (sequences)",  # TASK_UPDATE
+            11: "Correct placements",  # CORRECT_PLACEMENT
+            13: "Score changes"  # SCORE_CHANGE
         }
 
-        # Nice to have events
+        # Nice to have events (note: these are optional test events)
         optional = {
-            EventType.RED_BUTTON_PRESS: "Red button presses",
-            EventType.BIRD_SPAWN: "Bird spawns",
-            EventType.SEQUENCE_CHECK: "Sequence checks"
+            18: "Red button presses",  # BUTTON_PRESS
         }
 
         missing_required = []
@@ -188,8 +185,8 @@ class DataQualityTests(TestCase):
             return
 
         # Check OBJECT_MOVE_START/END pairs
-        move_starts = len(self.events_df[self.events_df['Type'] == EventType.OBJECT_MOVE_START])
-        move_ends = len(self.events_df[self.events_df['Type'] == EventType.OBJECT_MOVE_END])
+        move_starts = len(self.events_df[self.events_df['Type'] == 4])  # OBJECT_MOVE_START
+        move_ends = len(self.events_df[self.events_df['Type'] == 6])  # OBJECT_MOVE_END
 
         move_diff = abs(move_starts - move_ends)
 

@@ -12,12 +12,17 @@ import pandas as pd
 from enum import Enum
 from scipy import stats, signal
 
-from config.constants import (
-    ERROR_DETECTION_WINDOW,
-    RECOVERY_WINDOW,
-    MICRO_WINDOW
-)
-from config.event_types import EventType
+import config
+
+# Event type enumeration
+class EventType:
+    """Event type enumeration"""
+    ERROR = 12
+    TASK_COMPLETED = 10
+    OBJECT_GRAB = 4
+    BUTTON_PRESS = 18
+    OBJECT_MOVE_START = 4
+    OBJECT_RELEASE = 6
 
 
 class RecoveryStrategy(Enum):
@@ -240,7 +245,7 @@ class ErrorRecoveryAnalyzer:
 
         # Get recovery window data
         recovery_start = error.timestamp
-        recovery_end = error.timestamp + RECOVERY_WINDOW
+        recovery_end = error.timestamp + config.RECOVERY_WINDOW
 
         recovery_data = self.continuous[
             (self.continuous['Timestamp'] >= recovery_start) &

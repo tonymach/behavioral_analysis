@@ -10,3 +10,9 @@ try:
     from .event_processor import EventProcessor
 except ImportError:
     pass
+
+# Participant demographics loader
+try:
+    from .participant_data_loader import ParticipantDataLoader
+except ImportError:
+    pass

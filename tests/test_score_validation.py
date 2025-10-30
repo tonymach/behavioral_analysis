@@ -8,7 +8,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from tests.base import TestCase
-from config.event_types import EventType
+import config
 
 
 class ScoreValidationTests(TestCase):
@@ -69,7 +69,7 @@ class ScoreValidationTests(TestCase):
             self.results.add_skip(test_name, "No events available")
             return
 
-        score_events = self.events_df[self.events_df['Type'] == EventType.SCORE_CHANGE]
+        score_events = self.events_df[self.events_df['Type'] == 13]  # SCORE_CHANGE
         if score_events.empty:
             self.results.add_warning(test_name, "No score change events found")
             return
@@ -217,7 +217,7 @@ class ScoreValidationTests(TestCase):
             self.results.add_skip(test_name, "No events available")
             return
 
-        score_events = self.events_df[self.events_df['Type'] == EventType.SCORE_CHANGE]
+        score_events = self.events_df[self.events_df['Type'] == 13]  # SCORE_CHANGE
         if len(score_events) < 2:
             self.results.add_skip(test_name, "Insufficient score events")
             return

@@ -9,7 +9,7 @@ from typing import Dict, List, Optional, Tuple
 from scipy import signal, stats
 from dataclasses import dataclass
 
-from config.constants import UNCERTAINTY_WINDOW, MIN_MOVEMENT_VELOCITY
+import config
 
 
 @dataclass
@@ -46,7 +46,7 @@ class UncertaintyDetector:
         else:
             self.sample_rate = 60.0  # Default
 
-    def detect_uncertainty_windows(self, window_size: float = UNCERTAINTY_WINDOW) -> List[UncertaintySignature]:
+    def detect_uncertainty_windows(self, window_size: float = None) -> List[UncertaintySignature]:
         """
         Detect periods of high uncertainty using sliding window analysis.
 
@@ -56,6 +56,9 @@ class UncertaintyDetector:
         Returns:
             List of UncertaintySignature objects
         """
+        if window_size is None:
+            window_size = config.UNCERTAINTY_WINDOW
+
         uncertainties = []
 
         # Get menu check events as anchor points

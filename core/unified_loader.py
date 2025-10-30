@@ -101,29 +101,70 @@ class LSLJSONFormat(DataFormat):
                     except json.JSONDecodeError:
                         continue
 
+        # Interpolate timestamps for events that don't have them
+        # DeviceStats events (Type 9) have timestamps; others need interpolation
+        last_known_time = None
+        for i, event in enumerate(events):
+            if event.get('Timestamp'):
+                last_known_time = event['Timestamp']
+            elif last_known_time:
+                # Use last known timestamp (events between DeviceStats use that timestamp)
+                event['Timestamp'] = last_known_time
+
         # Sort by timestamp if available
         events.sort(key=lambda x: x.get('Timestamp') or '')
 
         # Calculate relative time
         if events:
+            # Helper function to strip timezone from timestamp string
+            def strip_timezone(ts_str):
+                """Remove timezone info from timestamp string"""
+                # Handle formats like: 2025-01-21T11:01:33.795822-05:00 or ...Z
+                if ts_str.endswith('Z'):
+                    return ts_str[:-1]
+                # Find last occurrence of + or - followed by timezone
+                if '+' in ts_str:
+                    return ts_str.split('+')[0]
+                # Handle -05:00 style timezones (be careful not to remove date separator -)
+                if 'T' in ts_str:
+                    parts = ts_str.split('T')
+                    if len(parts) == 2 and ('-' in parts[1] or '+' in parts[1]):
+                        # Time part has timezone
+                        time_part = parts[1]
+                        # Find timezone offset (last - or + that's not in the middle of time)
+                        for i in range(len(time_part)-1, -1, -1):
+                            if time_part[i] in ['-', '+'] and ':' in time_part[i:]:
+                                return parts[0] + 'T' + time_part[:i]
+                return ts_str
+
             # Find first timestamp
             first_time = None
             for event in events:
                 if event.get('Timestamp'):
-                    first_time = datetime.fromisoformat(event['Timestamp'])
-                    break
+                    try:
+                        timestamp_str = strip_timezone(event['Timestamp'])
+                        first_time = datetime.fromisoformat(timestamp_str)
+                        break
+                    except (TypeError, ValueError) as e:
+                        print(f"Warning: Failed to parse first timestamp '{event.get('Timestamp')}': {e}")
+                        continue
 
             if first_time:
                 for event in events:
                     if event.get('Timestamp'):
                         try:
-                            event_time = datetime.fromisoformat(event['Timestamp'])
+                            timestamp_str = strip_timezone(event['Timestamp'])
+                            event_time = datetime.fromisoformat(timestamp_str)
                             event['RelativeTime'] = (event_time - first_time).total_seconds()
-                        except (TypeError, ValueError):
-                            # Handle timezone issues or parsing errors
+                        except (TypeError, ValueError) as e:
+                            # Handle parsing errors
+                            print(f"Warning: Failed to parse timestamp '{event.get('Timestamp')}': {e}")
                             event['RelativeTime'] = 0
                     else:
                         event['RelativeTime'] = 0
+
+        # Final sort by RelativeTime to ensure monotonic timestamps
+        events.sort(key=lambda x: x.get('RelativeTime', 0))
 
         return events
 
@@ -372,13 +413,37 @@ class UnifiedDataLoader:
         ])
 
     def get_sessions(self, participant: str) -> List[str]:
-        """Get available sessions for a participant."""
+        """Get available intervention sessions for a participant (I1, I2, etc.)."""
         intervention_path = self.base_path / participant / "Intervention"
         if not intervention_path.exists():
             return []
 
         sessions = sorted([
             s.name for s in intervention_path.glob("I*")
+            if s.is_dir()
+        ])
+        return sessions
+
+    def get_baseline_sessions(self, participant: str) -> List[str]:
+        """Get available baseline sessions for a participant (B1, B2, etc.)."""
+        baseline_path = self.base_path / participant / "Baseline"
+        if not baseline_path.exists():
+            return []
+
+        sessions = sorted([
+            s.name for s in baseline_path.glob("B*")
+            if s.is_dir()
+        ])
+        return sessions
+
+    def get_assessment_sessions(self, participant: str) -> List[str]:
+        """Get available assessment sessions for a participant (A1, A2, etc.)."""
+        assessment_path = self.base_path / participant / "Assessment"
+        if not assessment_path.exists():
+            return []
+
+        sessions = sorted([
+            s.name for s in assessment_path.glob("A*")
             if s.is_dir()
         ])
         return sessions
@@ -396,12 +461,23 @@ class UnifiedDataLoader:
 
         Args:
             participant: Participant ID
-            session: Session ID
+            session: Session ID (e.g., I1, B1, A1)
 
         Returns:
             List of normalized event dictionaries
         """
-        session_path = self.base_path / participant / "Intervention" / session
+        # Determine folder based on session prefix
+        participant_path = self.base_path / participant
+
+        if session.startswith('B'):
+            session_path = participant_path / "Baseline" / session
+        elif session.startswith('A'):
+            session_path = participant_path / "Assessment" / session
+        elif session.startswith('I'):
+            session_path = participant_path / "Intervention" / session
+        else:
+            print(f"Unknown session type: {session}")
+            return []
 
         if not session_path.exists():
             print(f"Session path does not exist: {session_path}")

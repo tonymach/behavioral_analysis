@@ -9,8 +9,16 @@ from typing import List, Dict, Optional, Tuple
 from dataclasses import dataclass
 from scipy import stats
 
-from config.constants import NUM_STATIONS, SEQUENCE_LENGTH
-from config.event_types import EventType, SEQUENCE_EVENTS
+import config
+
+# Event type enumeration
+class EventType:
+    """Event type enumeration"""
+    TASK_COMPLETED = 10
+    ERROR = 12
+
+# Event type groups
+SEQUENCE_EVENTS = []
 from core.data_structures import SequenceAttempt, StationCompletion
 from core.sequence_tracker import SequenceTracker
 

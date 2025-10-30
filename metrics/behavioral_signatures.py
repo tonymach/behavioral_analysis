@@ -10,12 +10,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 import json
 
-from config.constants import (
-    FREQUENT_CHECKER_THRESHOLD,
-    RARE_CHECKER_THRESHOLD,
-    HIGH_PERFORMER_THRESHOLD,
-    LOW_PERFORMER_THRESHOLD
-)
+import config
 
 
 class BehavioralDomain(Enum):
@@ -299,13 +294,13 @@ class BehavioralSignatureAnalyzer:
         secondary_traits = []
 
         # Cautious Checker
-        if menu_check_percentile > FREQUENT_CHECKER_THRESHOLD and accuracy_percentile > 0.7:
+        if menu_check_percentile > config.FREQUENT_CHECKER_THRESHOLD and accuracy_percentile > 0.7:
             primary_type = 'cautious_checker'
             confidence = 0.8
             secondary_traits = ['high_accuracy', 'frequent_verification']
 
         # Confident Performer
-        elif menu_check_percentile < RARE_CHECKER_THRESHOLD and motor.reaction_speed > 0.7:
+        elif menu_check_percentile < config.RARE_CHECKER_THRESHOLD and motor.reaction_speed > 0.7:
             primary_type = 'confident_performer'
             confidence = 0.8
             secondary_traits = ['fast_decisions', 'risk_tolerant']
@@ -333,9 +328,9 @@ class BehavioralSignatureAnalyzer:
             weaknesses.append('limited_working_memory')
 
         # Motor
-        if motor.targeting_accuracy > HIGH_PERFORMER_THRESHOLD:
+        if motor.targeting_accuracy > config.HIGH_PERFORMER_THRESHOLD:
             strengths.append('high_accuracy')
-        elif motor.targeting_accuracy < LOW_PERFORMER_THRESHOLD:
+        elif motor.targeting_accuracy < config.LOW_PERFORMER_THRESHOLD:
             weaknesses.append('low_accuracy')
 
         # Visual

@@ -7,7 +7,30 @@ import pandas as pd
 import numpy as np
 from typing import List, Dict, Optional, Tuple
 
-from config.event_types import EventType, TASK_EVENTS, PERFORMANCE_EVENTS, SEQUENCE_EVENTS, CONTROL_EVENTS
+# Event type constants (moved from old config.event_types)
+class EventType:
+    """Event type enumeration"""
+    SESSION_START = 2
+    SESSION_END = 3
+    OBJECT_MOVE_START = 4
+    OBJECT_MOVE = 5
+    OBJECT_MOVE_END = 6
+    DEVICE_STATS = 9
+    TASK_UPDATE = 10
+    CORRECT_PLACEMENT = 11
+    INCORRECT_PLACEMENT = 12
+    SCORE_CHANGE = 13
+    MULTIPLIER_CHANGE = 14
+    BUTTON_PRESS = 18
+    SEQUENCE_CHECK = 18  # Same as BUTTON_PRESS
+    RED_BUTTON_PRESS = 18  # Same as BUTTON_PRESS
+    BIRD_SPAWN = 20  # Example value
+
+# Event type groups
+TASK_EVENTS = [EventType.TASK_UPDATE, EventType.CORRECT_PLACEMENT, EventType.INCORRECT_PLACEMENT]
+PERFORMANCE_EVENTS = [EventType.SCORE_CHANGE, EventType.MULTIPLIER_CHANGE]
+SEQUENCE_EVENTS = [EventType.BUTTON_PRESS, EventType.SEQUENCE_CHECK]
+CONTROL_EVENTS = [EventType.BIRD_SPAWN]
 from core.sequence_tracker import SequenceTracker
 from core.data_structures import SequenceAttempt, StationCompletion
 

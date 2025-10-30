@@ -50,7 +50,7 @@ st.sidebar.markdown("---")
 
 page = st.sidebar.radio(
     "Navigate to:",
-    ["📊 Overview", "👤 Participant Deep Dive", "⏱️ Reading Time Explorer", "🎮 3D Movement Tracking", "🔬 Statistical Comparison"]
+    ["📊 Overview", "👤 Participant Deep Dive", "📋 Daily Symptom Logbook", "⏱️ Reading Time Explorer", "🎮 3D Movement Tracking", "🔬 Statistical Comparison", "🎮 Metrics Playground", "🧠 Neuroimaging Summary"]
 )
 
 st.sidebar.markdown("---")
@@ -73,6 +73,9 @@ if page == "📊 Overview":
 elif page == "👤 Participant Deep Dive":
     from pages import participant_detail
     participant_detail.show()
+elif page == "📋 Daily Symptom Logbook":
+    from pages import daily_symptoms
+    daily_symptoms.show()
 elif page == "⏱️ Reading Time Explorer":
     from pages import reading_time
     reading_time.show()
@@ -82,3 +85,9 @@ elif page == "🎮 3D Movement Tracking":
 elif page == "🔬 Statistical Comparison":
     from pages import statistical_comparison
     statistical_comparison.show()
+elif page == "🎮 Metrics Playground":
+    from pages import metrics_playground
+    metrics_playground.show()
+elif page == "🧠 Neuroimaging Summary":
+    from pages import neuroimaging_summary
+    neuroimaging_summary.show()

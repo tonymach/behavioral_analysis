@@ -1,0 +1,16 @@
+
+Tract-cortex anatomical concordance rates differed markedly between participants.
+FAR1 showed 62.5% concordance (20/32 anatomically connected pairs), trending toward
+significance above chance (p = 0.11, one-tailed p = 0.054, Cohen's h = 0.25). FAR3
+showed 46.9% concordance (15/32 pairs, p = 0.86, Cohen's h = -0.06), not different
+from chance. FAR4 showed 21.9% concordance (7/32 pairs), significantly below chance
+(p = 0.001, Cohen's h = -0.60), indicating random directional changes with respect
+to anatomical connectivity.
+
+To validate anatomical specificity, concordance rates were compared between
+neuroanatomically defined pairs and random tract-cortex pairings. FAR1 showed
+higher concordance in anatomical pairs (62.5%) compared to random pairings (50.0%),
+a difference of +12.5 percentage points. In contrast, FAR4 showed no difference
+(21.9% anatomical vs 18.8% random, +3.1 percentage points), confirming that
+coordinated structural changes in the responder respect neuroanatomical connectivity
+patterns, while the non-responder shows fragmented, anatomically non-specific changes.

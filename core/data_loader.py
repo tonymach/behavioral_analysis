@@ -12,8 +12,23 @@ import pickle
 import hashlib
 from typing import List, Optional, Tuple
 
-from config.constants import BASE_PATH, CACHE_PATH, CACHE_ENABLED
-from config.event_types import EventType
+import config
+
+# Event type enumeration
+class EventType:
+    """Event type enumeration"""
+    SESSION_START = 2
+    SESSION_END = 3
+    OBJECT_MOVE_START = 4
+    OBJECT_MOVE = 5
+    OBJECT_MOVE_END = 6
+    DEVICE_STATS = 9
+    TASK_UPDATE = 10
+    CORRECT_PLACEMENT = 11
+    INCORRECT_PLACEMENT = 12
+    SCORE_CHANGE = 13
+    MULTIPLIER_CHANGE = 14
+    BUTTON_PRESS = 18
 
 
 class DataLoader:
@@ -26,8 +41,8 @@ class DataLoader:
         Args:
             base_path: Base directory containing participant folders
         """
-        self.base_path = Path(base_path) if base_path else BASE_PATH
-        self.cache_enabled = CACHE_ENABLED
+        self.base_path = Path(base_path) if base_path else config.BASE_PATH
+        self.cache_enabled = config.CACHE_ENABLED
         self._participants_cache = None
 
     def get_participants(self) -> List[str]:
@@ -240,7 +255,7 @@ class DataLoader:
     def _get_cache_path(self, cache_key: str) -> Path:
         """Generate cache file path for a given key."""
         hash_key = hashlib.md5(cache_key.encode()).hexdigest()
-        return CACHE_PATH / f"{hash_key}.pkl"
+        return config.CACHE_PATH / f"{hash_key}.pkl"
 
     def _load_from_cache(self, cache_key: str) -> Optional[pd.DataFrame]:
         """Load data from cache if available."""
@@ -270,7 +285,7 @@ class DataLoader:
 
     def clear_cache(self) -> None:
         """Clear all cached data."""
-        if CACHE_PATH.exists():
-            for cache_file in CACHE_PATH.glob("*.pkl"):
+        if config.CACHE_PATH.exists():
+            for cache_file in config.CACHE_PATH.glob("*.pkl"):
                 cache_file.unlink()
         print("Cache cleared.")

@@ -12,8 +12,16 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from core.unified_loader import UnifiedDataLoader
-from analyze_reading_time_hmd import analyze_reading_time_with_hmd
+from scripts.analyze_reading_time_hmd import analyze_reading_time_with_hmd
+from utils.cache_manager import add_cache_controls
 import math
+
+
+# Create cached wrapper for the analysis function
+@st.cache_data(ttl=3600)
+def analyze_reading_time_cached(participant: str, session: str, movement_threshold: float = 0.15):
+    """Cached wrapper around analyze_reading_time_with_hmd"""
+    return analyze_reading_time_with_hmd(participant, session, movement_threshold)
 
 
 def calculate_distance(pos1, pos2):
@@ -39,6 +47,9 @@ def show():
 
     st.markdown('<p class="main-header">⏱️ Reading Time Explorer</p>', unsafe_allow_html=True)
     st.markdown('<p class="sub-header">HMD Movement-Based Memorization Analysis</p>', unsafe_allow_html=True)
+
+    # Add cache controls to sidebar
+    add_cache_controls()
 
     st.info("""
     **How it works:** Reading/memorization time is detected by tracking when the participant's
@@ -84,7 +95,7 @@ def show():
         session_results = []
 
         for session in sessions:
-            reading_times = analyze_reading_time_with_hmd(
+            reading_times = analyze_reading_time_cached(
                 selected_participant,
                 session,
                 movement_threshold
@@ -249,7 +260,7 @@ def show():
             threshold_results = []
 
             for thresh in thresholds:
-                rt = analyze_reading_time_with_hmd(selected_participant, test_session, thresh)
+                rt = analyze_reading_time_cached(selected_participant, test_session, thresh)
                 if rt:
                     times = [r['reading_time'] for r in rt]
                     threshold_results.append({

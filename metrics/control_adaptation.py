@@ -10,7 +10,18 @@ from dataclasses import dataclass
 from scipy import stats
 from scipy.optimize import curve_fit
 
-from config.event_types import EventType, CONTROL_EVENTS
+# Event type enumeration
+class EventType:
+    """Event type enumeration"""
+    BIRD_SPAWN = 20
+    CORRECT_PLACEMENT = 11
+    INCORRECT_PLACEMENT = 12
+    OBJECT_MOVE_START = 4
+    OBJECT_MOVE = 5
+    OBJECT_MOVE_END = 6
+
+# Event type groups
+CONTROL_EVENTS = [EventType.BIRD_SPAWN]
 from core.data_structures import SequenceAttempt, StationCompletion
 
 

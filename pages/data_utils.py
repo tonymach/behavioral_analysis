@@ -10,8 +10,10 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from core.unified_loader import UnifiedDataLoader
+import streamlit as st
 
 
+@st.cache_data(ttl=3600)
 def get_all_participants_summary() -> pd.DataFrame:
     """
     Load summary data for all participants.
@@ -159,11 +161,19 @@ def load_participant_progression(participant: str) -> pd.DataFrame:
 def get_sequence_details(participant: str, session: str) -> List[Dict]:
     """
     Get detailed sequence check information for a session.
+    Returns list of dictionaries with sequence check details including
+    how many tasks were completed before checking.
     """
     loader = UnifiedDataLoader()
     events = loader.load_events(participant, session)
 
     sequences = []
+
+    # Track task completions (Type 10 = task completion)
+    task_completions = []
+    for event in events:
+        if event.get('Type') == 10:  # TASK_COMPLETE
+            task_completions.append(event.get('RelativeTime', 0))
 
     for i, event in enumerate(events):
         if event.get('Type') == 18:
@@ -178,10 +188,21 @@ def get_sequence_details(participant: str, session: str) -> List[Dict]:
                         sequence.append(task['TaskID'])
 
                 if len(sequence) == 6:
+                    check_time = event.get('RelativeTime', 0)
+
+                    # Find previous menu check time (or session start)
+                    prev_check_time = 0
+                    if sequences:
+                        prev_check_time = sequences[-1]['time']
+
+                    # Count task completions between previous check and this check
+                    tasks_completed = sum(1 for t in task_completions if prev_check_time < t <= check_time)
+
                     sequences.append({
                         'index': len(sequences),
                         'sequence': sequence,
-                        'time': event.get('RelativeTime', 0),
+                        'time': check_time,
+                        'tasks_before_check': tasks_completed,
                         'score': data.get('CurrentScore', 0)
                     })
 

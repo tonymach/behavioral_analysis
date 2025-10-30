@@ -12,8 +12,6 @@ from pathlib import Path
 import sys
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from config.event_types import EventType
-
 
 class SyntheticDataGenerator:
     """Generate synthetic test data with known patterns"""
@@ -29,7 +27,7 @@ class SyntheticDataGenerator:
 
         # Red button press
         events.append(self._create_event(
-            EventType.RED_BUTTON_PRESS,
+            18,  # BUTTON_PRESS
             {},
             time_offset
         ))
@@ -38,7 +36,7 @@ class SyntheticDataGenerator:
         # Task update with 6 digits
         digits = [3, 1, 5, 2, 6, 4]
         events.append(self._create_event(
-            EventType.TASK_UPDATE,
+            10,  # TASK_UPDATE
             {'sequence': digits},
             time_offset
         ))
@@ -49,9 +47,9 @@ class SyntheticDataGenerator:
         for i, digit in enumerate(digits):
             multiplier = i + 1  # 1, 2, 3, 4, 5, 6
 
-            # Bird spawn
+            # Bird spawn (custom test event - using 19 for testing)
             events.append(self._create_event(
-                EventType.BIRD_SPAWN,
+                19,  # BIRD_SPAWN (test event)
                 {
                     'station_id': digit,
                     'bath_shape': 'circle',
@@ -64,7 +62,7 @@ class SyntheticDataGenerator:
 
             # Object move start
             events.append(self._create_event(
-                EventType.OBJECT_MOVE_START,
+                4,  # OBJECT_MOVE_START
                 {'object': 'red_bird'},
                 time_offset
             ))
@@ -72,7 +70,7 @@ class SyntheticDataGenerator:
 
             # Object move end
             events.append(self._create_event(
-                EventType.OBJECT_MOVE_END,
+                6,  # OBJECT_MOVE_END
                 {'object': 'red_bird'},
                 time_offset
             ))
@@ -80,7 +78,7 @@ class SyntheticDataGenerator:
 
             # Correct placement
             events.append(self._create_event(
-                EventType.CORRECT_PLACEMENT,
+                11,  # CORRECT_PLACEMENT
                 {'station_id': digit},
                 time_offset
             ))
@@ -89,7 +87,7 @@ class SyntheticDataGenerator:
             # Score change
             current_score += multiplier
             events.append(self._create_event(
-                EventType.SCORE_CHANGE,
+                13,  # SCORE_CHANGE
                 {'NewScore': current_score, 'Increment': multiplier},
                 time_offset
             ))
@@ -97,7 +95,7 @@ class SyntheticDataGenerator:
             # Multiplier change (if not last)
             if i < 5:
                 events.append(self._create_event(
-                    EventType.MULTIPLIER_CHANGE,
+                    14,  # MULTIPLIER_CHANGE
                     {'value': multiplier + 1},
                     time_offset + 0.1
                 ))
@@ -114,8 +112,8 @@ class SyntheticDataGenerator:
         # Red button and task update
         digits = [2, 4, 1, 6, 3, 5]
         events.extend([
-            self._create_event(EventType.RED_BUTTON_PRESS, {}, time_offset),
-            self._create_event(EventType.TASK_UPDATE, {'sequence': digits}, time_offset + 1)
+            self._create_event(18, {}, time_offset),  # BUTTON_PRESS
+            self._create_event(10, {'sequence': digits}, time_offset + 1)  # TASK_UPDATE
         ])
         time_offset += 9
 
@@ -129,15 +127,15 @@ class SyntheticDataGenerator:
             ))
             current_score += multiplier
             events.append(self._create_event(
-                EventType.SCORE_CHANGE,
+                13,  # SCORE_CHANGE
                 {'NewScore': current_score},
                 time_offset + 3
             ))
             time_offset += 4
 
-        # Check sequence (resets multiplier)
+        # Check sequence (resets multiplier) - using 20 for testing
         events.append(self._create_event(
-            EventType.SEQUENCE_CHECK,
+            20,  # SEQUENCE_CHECK (test event)
             {'position': 4},
             time_offset
         ))
@@ -151,7 +149,7 @@ class SyntheticDataGenerator:
             ))
             current_score += multiplier
             events.append(self._create_event(
-                EventType.SCORE_CHANGE,
+                13,  # SCORE_CHANGE
                 {'NewScore': current_score},
                 time_offset + 3
             ))
@@ -166,8 +164,8 @@ class SyntheticDataGenerator:
 
         digits = [5, 3, 2, 4, 1, 6]
         events.extend([
-            self._create_event(EventType.RED_BUTTON_PRESS, {}, time_offset),
-            self._create_event(EventType.TASK_UPDATE, {'sequence': digits}, time_offset + 1)
+            self._create_event(18, {}, time_offset),  # BUTTON_PRESS
+            self._create_event(10, {'sequence': digits}, time_offset + 1)  # TASK_UPDATE
         ])
         time_offset += 9
 
@@ -184,7 +182,7 @@ class SyntheticDataGenerator:
                     digit, multiplier, False, time_offset
                 ))
                 events.append(self._create_event(
-                    EventType.INCORRECT_PLACEMENT,
+                    12,  # INCORRECT_PLACEMENT
                     {'station_id': digit},
                     time_offset + 3
                 ))
@@ -197,7 +195,7 @@ class SyntheticDataGenerator:
                     current_score += multiplier
                     multiplier = min(multiplier + 1, 6)
                     events.append(self._create_event(
-                        EventType.SCORE_CHANGE,
+                        13,  # SCORE_CHANGE
                         {'NewScore': current_score},
                         time_offset + 3
                     ))
@@ -213,8 +211,8 @@ class SyntheticDataGenerator:
 
         digits = [1, 2, 3, 4, 5, 6]
         events.extend([
-            self._create_event(EventType.RED_BUTTON_PRESS, {}, time_offset),
-            self._create_event(EventType.TASK_UPDATE, {'sequence': digits}, time_offset + 1)
+            self._create_event(18, {}, time_offset),  # BUTTON_PRESS
+            self._create_event(10, {'sequence': digits}, time_offset + 1)  # TASK_UPDATE
         ])
         time_offset += 9
 
@@ -225,9 +223,9 @@ class SyntheticDataGenerator:
             bath_shape = 'circle' if i % 2 == 0 else 'square'
             control_type = 'direct' if bath_shape == 'circle' else 'inverted'
 
-            # Bird spawn with control type
+            # Bird spawn with control type (custom test event - using 19 for testing)
             events.append(self._create_event(
-                EventType.BIRD_SPAWN,
+                19,  # BIRD_SPAWN (test event)
                 {
                     'station_id': digit,
                     'bath_shape': bath_shape,
@@ -246,7 +244,7 @@ class SyntheticDataGenerator:
 
             current_score += i + 1
             events.append(self._create_event(
-                EventType.SCORE_CHANGE,
+                13,  # SCORE_CHANGE
                 {'NewScore': current_score},
                 time_offset + completion_time
             ))
@@ -262,8 +260,8 @@ class SyntheticDataGenerator:
 
         digits = [1, 2, 3, 4, 5, 6]
         events.extend([
-            self._create_event(EventType.RED_BUTTON_PRESS, {}, time_offset),
-            self._create_event(EventType.TASK_UPDATE, {'sequence': digits}, time_offset + 1)
+            self._create_event(18, {}, time_offset),  # BUTTON_PRESS
+            self._create_event(10, {'sequence': digits}, time_offset + 1)  # TASK_UPDATE
         ])
         time_offset += 9
 
@@ -275,7 +273,7 @@ class SyntheticDataGenerator:
                 digit, 1, True, time_offset
             ))
             events.append(self._create_event(
-                EventType.SCORE_CHANGE,
+                13,  # SCORE_CHANGE
                 {'NewScore': score},
                 time_offset + 3
             ))
@@ -283,7 +281,7 @@ class SyntheticDataGenerator:
 
         return events
 
-    def _create_event(self, event_type: EventType, data: Dict, time_offset: float) -> Dict:
+    def _create_event(self, event_type: int, data: Dict, time_offset: float) -> Dict:
         """Create a single event"""
         timestamp = self.base_time + timedelta(seconds=time_offset)
         return {
@@ -301,14 +299,14 @@ class SyntheticDataGenerator:
 
         # Object move start
         events.append(self._create_event(
-            EventType.OBJECT_MOVE_START,
+            4,  # OBJECT_MOVE_START
             {'station_id': station_id},
             time_offset + 0.5
         ))
 
         # Object move end
         events.append(self._create_event(
-            EventType.OBJECT_MOVE_END,
+            6,  # OBJECT_MOVE_END
             {'station_id': station_id},
             time_offset + duration - 0.5
         ))
@@ -316,13 +314,13 @@ class SyntheticDataGenerator:
         # Placement result
         if success:
             events.append(self._create_event(
-                EventType.CORRECT_PLACEMENT,
+                11,  # CORRECT_PLACEMENT
                 {'station_id': station_id},
                 time_offset + duration
             ))
         else:
             events.append(self._create_event(
-                EventType.INCORRECT_PLACEMENT,
+                12,  # INCORRECT_PLACEMENT
                 {'station_id': station_id},
                 time_offset + duration
             ))

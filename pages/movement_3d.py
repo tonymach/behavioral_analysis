@@ -11,6 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from core.unified_loader import UnifiedDataLoader
+from utils.cache_manager import add_cache_controls
 
 
 def extract_positions(events, position_key='HMDPos'):
@@ -39,19 +40,29 @@ def extract_positions(events, position_key='HMDPos'):
 def show():
     """Display 3D movement tracking page"""
 
-    st.markdown('<p class="main-header">🎮 3D Movement Tracking</p>', unsafe_allow_html=True)
-    st.markdown('<p class="sub-header">Spatial visualization of HMD and controller paths</p>', unsafe_allow_html=True)
+    try:
+        st.markdown('<p class="main-header">🎮 3D Movement Tracking</p>', unsafe_allow_html=True)
+        st.markdown('<p class="sub-header">Spatial visualization of HMD and controller paths</p>', unsafe_allow_html=True)
 
-    st.info("""
-    **Visualize participant movement in 3D space:**
-    - Track headset (HMD) position throughout sessions
-    - Track controller position for hand movements
-    - Overlay multiple sessions to see pattern evolution
-    - Color-coded by time progression
-    """)
+        # Add cache controls
+        add_cache_controls()
 
-    # Participant and session selection
-    participants = ['FAR1', 'FAR2', 'FAR3', 'FAR4', 'FAR6', 'FAR7', 'FAR8']
+        st.info("""
+        **Visualize participant movement in 3D space:**
+        - Track headset (HMD) position throughout sessions
+        - Track controller position for hand movements
+        - Overlay multiple sessions to see pattern evolution
+        - Color-coded by time progression
+        """)
+
+        # Participant and session selection
+        participants = ['FAR1', 'FAR2', 'FAR3', 'FAR4', 'FAR6', 'FAR7', 'FAR8']
+
+    except Exception as e:
+        st.error(f"Error initializing page: {e}")
+        import traceback
+        st.code(traceback.format_exc())
+        return
 
     col1, col2 = st.columns([2, 2])
 

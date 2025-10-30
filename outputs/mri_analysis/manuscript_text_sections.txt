@@ -1,0 +1,32 @@
+================================================================================
+MANUSCRIPT TEXT SECTIONS - MRI RESULTS
+================================================================================
+
+### Section 3.X.1: Data Quality & Timeline ###
+
+Structural MRI data were acquired at two timepoints per participant, with variable
+intervals between baseline and intervention onset (FAR1: 40 days, FAR3: 35 days,
+FAR4: 91 days) and between intervention completion and post-scan (FAR1: 34 days,
+FAR3: 62 days, FAR4: 110 days). All scans passed quality control with no motion
+artifacts requiring exclusion. The FreeSurfer longitudinal processing stream provides
+enhanced within-subject precision (test-retest reliability ICC > 0.9 for cortical
+thickness; Reuter et al., 2012).
+
+### Section 3.X.2: Descriptive Structural Changes ###
+
+FAR1 (Clinical Responder) showed predominantly increases across brain regions
+(25/33 regions ↑, 75.8%), with 27.3% of regions exceeding established
+minimum detectable change thresholds (FA: ±3.0%, cortical thickness: ±0.15mm).
+Largest changes occurred in motor and association pathways (R-ILF FA +25.0%, L-CST FA +19.5%,
+R-UF FA +17.9%).
+
+FAR3 (Partial Responder) showed mixed directional patterns (18/33 regions ↑,
+54.5%), with 36.4% exceeding MDC thresholds. Notable decreases in right hemisphere
+white matter tracts (R-UF FA -18.3%, R-ATR FA -15.2%, R-CST FA -14.0%), potentially reflecting
+the Week 5 re-concussion event during intervention.
+
+FAR4 (Non-Responder) showed minimal structural changes with slight decrease bias
+(17/33 regions ↑, 51.5%), with only 15.2% exceeding MDC thresholds.
+Changes were predominantly decreases (R-ILF FA -13.8%, CC-Body FA -11.9%), suggesting limited
+neural plasticity response to intervention.
+

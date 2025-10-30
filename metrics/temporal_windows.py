@@ -12,11 +12,16 @@ import pandas as pd
 from enum import Enum
 from scipy import signal, stats
 
-from config.constants import (
-    PRE_EVENT_WINDOW, POST_EVENT_WINDOW,
-    MICRO_WINDOW, MESO_WINDOW
-)
-from config.event_types import EventType
+import config
+
+# Event type enumeration
+class EventType:
+    """Event type enumeration"""
+    BUTTON_PRESS = 18
+    ERROR = 12
+    OBJECT_RELEASE = 6
+    TASK_COMPLETED = 10
+    OBJECT_GRAB = 4
 
 
 class WindowType(Enum):
